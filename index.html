@@ -22,6 +22,7 @@ header h1{font-size:1.4rem;background:linear-gradient(135deg,var(--accent),var(-
 .form-group input,.form-group select,.form-group textarea{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:0.9rem;outline:none;transition:border 0.2s}
 .form-group input:focus,.form-group select:focus{border-color:var(--accent)}
 .form-group textarea{resize:vertical;min-height:80px;font-family:monospace;font-size:0.8rem}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
 .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border:none;border-radius:8px;font-size:0.9rem;font-weight:600;cursor:pointer;transition:all 0.2s}
 .btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
 .btn-primary:hover{opacity:0.9;transform:translateY(-1px)}
@@ -50,28 +51,31 @@ header h1{font-size:1.4rem;background:linear-gradient(135deg,var(--accent),var(-
 .progress{height:3px;background:var(--border);border-radius:3px;margin-top:8px;overflow:hidden}
 .progress-bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--green));border-radius:3px;transition:width 0.3s;width:0%}
 .file-tree{display:flex;flex-direction:column;gap:4px;max-height:400px;overflow-y:auto}
-.file-item{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);border-radius:6px;cursor:pointer;transition:background 0.2s;font-size:0.85rem}
-.file-item:hover{background:var(--border)}
-.file-item .icon{font-size:1.1rem}
-.file-item .size{color:var(--muted);margin-left:auto;font-size:0.75rem}
-.folder-item{font-weight:600;color:var(--accent2)}
+.file-row{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);border-radius:6px;transition:background 0.2s;font-size:0.85rem}
+.file-row:hover{background:var(--border)}
+.file-row .icon{font-size:1.1rem;flex-shrink:0}
+.file-row .name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.file-row .size{color:var(--muted);font-size:0.75rem;flex-shrink:0}
+.file-row.folder .name{font-weight:600;color:var(--accent2)}
 .log{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;font-family:monospace;font-size:0.75rem;max-height:200px;overflow-y:auto;color:var(--muted)}
-.log .timestamp{color:var(--accent2)}.log .error{color:var(--red)}.log .success{color:var(--green)}
+.log .ts{color:var(--accent2)}.log .err{color:var(--red)}.log .ok{color:var(--green)}
 .tabs{display:flex;gap:4px;margin-bottom:16px}
 .tab{padding:8px 16px;background:var(--bg);border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:0.85rem;color:var(--muted);transition:all 0.2s}
 .tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
 .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.7);display:none;align-items:center;justify-content:center;z-index:100}
 .modal-overlay.show{display:flex}
 .modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:32px;max-width:600px;width:90%;max-height:80vh;overflow-y:auto}
-.modal h2{margin-bottom:16px}.modal-actions{display:flex;gap:8px;margin-top:24px;justify-content:flex-end}
-.options-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.modal h2{margin-bottom:16px}
+.modal-actions{display:flex;gap:8px;margin-top:24px;justify-content:flex-end}
+.options-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
 .option{display:flex;align-items:center;gap:8px;padding:10px;background:var(--bg);border-radius:8px;cursor:pointer;font-size:0.85rem}
-.option input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
-.notification{position:fixed;top:20px;right:20px;padding:12px 20px;border-radius:8px;font-size:0.85rem;z-index:200;animation:slideIn 0.3s}
-.notification.success{background:#0a2e1a;border:1px solid var(--green);color:var(--green)}
-.notification.error{background:#2e0a0a;border:1px solid var(--red);color:var(--red)}
-@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
-::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--bg)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.notify{position:fixed;top:20px;right:20px;padding:12px 20px;border-radius:8px;font-size:0.85rem;z-index:200;transition:opacity 0.3s}
+.notify.show{opacity:1}
+.notify.ok{background:#0a2e1a;border:1px solid var(--green);color:var(--green)}
+.notify.err{background:#2e0a0a;border:1px solid var(--red);color:var(--red)}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
 </style>
 </head>
 <body>
@@ -86,7 +90,7 @@ header h1{font-size:1.4rem;background:linear-gradient(135deg,var(--accent),var(-
   </div>
 </header>
 
-<div class="notification" id="notification" style="display:none"></div>
+<div class="notify" id="notify" style="opacity:0"></div>
 
 <div class="container"><div class="grid">
 
@@ -96,13 +100,13 @@ header h1{font-size:1.4rem;background:linear-gradient(135deg,var(--accent),var(-
       <h2>🔗 Clone Website</h2>
       <div class="form-group">
         <label>Target URL</label>
-        <input type="url" id="targetUrl" placeholder="https://example.com" autocomplete="off">
+        <input type="url" id="targetUrl" placeholder="https://example.com">
       </div>
       <div class="form-group">
         <label>Save As (folder name)</label>
-        <input type="text" id="saveName" placeholder="example_com" autocomplete="off">
+        <input type="text" id="saveName" placeholder="example_com">
       </div>
-      <div class="options-grid" style="margin-bottom:16px">
+      <div class="options-grid">
         <label class="option"><input type="checkbox" id="opt-css" checked> CSS</label>
         <label class="option"><input type="checkbox" id="opt-js" checked> JavaScript</label>
         <label class="option"><input type="checkbox" id="opt-img" checked> Images</label>
@@ -121,8 +125,8 @@ header h1{font-size:1.4rem;background:linear-gradient(135deg,var(--accent),var(-
         </select>
       </div>
       <div style="display:flex;gap:8px">
-        <button class="btn btn-primary" onclick="startClone()">▶ Start Clone</button>
-        <button class="btn btn-secondary" onclick="clearForm()">Clear</button>
+        <button class="btn btn-primary" id="btnClone">▶ Start Clone</button>
+        <button class="btn btn-secondary" id="btnClear">Clear</button>
       </div>
     </div>
 
@@ -132,7 +136,7 @@ header h1{font-size:1.4rem;background:linear-gradient(135deg,var(--accent),var(-
         <label>URLs (one per line)</label>
         <textarea id="batchUrls" placeholder="https://site1.com&#10;https://site2.com"></textarea>
       </div>
-      <button class="btn btn-secondary" onclick="startBatch()">📥 Start Batch</button>
+      <button class="btn btn-secondary" id="btnBatch">📥 Start Batch</button>
     </div>
   </div>
 
@@ -140,16 +144,16 @@ header h1{font-size:1.4rem;background:linear-gradient(135deg,var(--accent),var(-
   <div>
     <div class="card" style="margin-bottom:24px">
       <div class="tabs">
-        <div class="tab active" onclick="switchTab('jobs')" id="tab-jobs">Active Jobs</div>
-        <div class="tab" onclick="switchTab('files')" id="tab-files">Saved Files</div>
-        <div class="tab" onclick="switchTab('log')" id="tab-log">Log</div>
+        <div class="tab active" data-tab="jobs">Active Jobs</div>
+        <div class="tab" data-tab="files">Saved Files</div>
+        <div class="tab" data-tab="log">Log</div>
       </div>
 
       <div id="panel-jobs">
         <div class="toolbar">
-          <input type="text" placeholder="Filter..." id="jobFilter" oninput="renderJobs()">
-          <button class="btn btn-sm btn-secondary" onclick="clearDone()">Clear Done</button>
-          <button class="btn btn-sm btn-danger" onclick="cancelAll()">Cancel All</button>
+          <input type="text" placeholder="Filter..." id="jobFilter">
+          <button class="btn btn-sm btn-secondary" id="btnClearDone">Clear Done</button>
+          <button class="btn btn-sm btn-danger" id="btnCancelAll">Cancel All</button>
         </div>
         <div class="jobs-list" id="jobsList">
           <div style="color:var(--muted);text-align:center;padding:40px">No jobs yet.</div>
@@ -158,9 +162,9 @@ header h1{font-size:1.4rem;background:linear-gradient(135deg,var(--accent),var(-
 
       <div id="panel-files" style="display:none">
         <div class="toolbar">
-          <input type="text" placeholder="Search..." id="fileFilter" oninput="renderFiles()">
-          <button class="btn btn-sm btn-secondary" onclick="refreshFiles()">Refresh</button>
-          <button class="btn btn-sm btn-danger" onclick="deleteAllClones()">Delete All</button>
+          <input type="text" placeholder="Search..." id="fileFilter">
+          <button class="btn btn-sm btn-secondary" id="btnRefresh">Refresh</button>
+          <button class="btn btn-sm btn-danger" id="btnDelAll">Delete All</button>
         </div>
         <div class="file-tree" id="fileTree">
           <div style="color:var(--muted);text-align:center;padding:40px">No saved sites yet.</div>
@@ -173,193 +177,234 @@ header h1{font-size:1.4rem;background:linear-gradient(135deg,var(--accent),var(-
     </div>
 
     <div class="card">
-      <h2>👁 Preview & Location</h2>
+      <h2>👁 Preview & File Location</h2>
       <div id="preview" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:20px;color:var(--muted);min-height:150px">
-        Clone a site to see preview and file location here.
+        Clone a site to see preview and file path here.
       </div>
     </div>
   </div>
+
 </div></div>
 
-<div class="modal-overlay" id="modal">
-  <div class="modal">
-    <h2 id="modal-title">Confirm</h2>
-    <p id="modal-body"></p>
-    <div class="modal-actions">
-      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-      <button class="btn btn-danger" id="modal-confirm">Confirm</button>
-    </div>
-  </div>
-</div>
-
 <script>
-const API='http://localhost:5555';
-let jobs=[],files=[],logs=[],activeTab='jobs';
+const API = 'http://localhost:5555';
+let jobs = [], files = [];
 
-function notify(msg,type){
-  const n=document.getElementById('notification');
-  n.textContent=msg;n.className='notification '+type;n.style.display='block';
-  setTimeout(()=>n.style.display='none',3000);
+// ── NOTIFY ─────────────────────────────────────────────────────────────────
+function notify(msg, type) {
+  const n = document.getElementById('notify');
+  n.textContent = msg; n.className = 'notify show ' + type;
+  setTimeout(() => n.className = 'notify ' + type, 3000);
 }
 
-async function checkServer(){
-  try{
-    const r=await fetch(API+'/health',{signal:AbortSignal.timeout(2000)});
-    if(r.ok){document.getElementById('stat-server').innerHTML='● <span style="color:var(--green)">Online</span>';return true;}
-  }catch(e){}
-  document.getElementById('stat-server').innerHTML='<span style="color:var(--red)">● Offline — python3 server.py</span>';
+// ── HELPERS ─────────────────────────────────────────────────────────────────
+function fmt(b) { return b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB'; }
+function gicon(n) { const e = n.split('.').pop().toLowerCase(); return { html: '🟩', css: '🔵', js: '🟨', py: '🐍', json: '📋', png: '🟪', jpg: '🟪', svg: '🎨', pdf: '📕', mp4: '🎬' }[e] || '📄'; }
+
+// ── SERVER ──────────────────────────────────────────────────────────────────
+async function checkServer() {
+  try {
+    const r = await fetch(API + '/health', { signal: AbortSignal.timeout(2000) });
+    if (r.ok) { document.getElementById('stat-server').innerHTML = '● <span style="color:var(--green)">Online</span>'; return true; }
+  } catch (e) { }
+  document.getElementById('stat-server').innerHTML = '<span style="color:var(--red)">● Offline</span>';
   return false;
 }
 
-async function startClone(){
-  const url=document.getElementById('targetUrl').value.trim();
-  if(!url){notify('Enter a URL','error');return;}
-  const name=document.getElementById('saveName').value.trim()||url.replace(/[^a-z0-9]/gi,'_').substring(0,40);
-  const opts={
-    url,name,
-    css:document.getElementById('opt-css').checked,
-    js:document.getElementById('opt-js').checked,
-    images:document.getElementById('opt-img').checked,
-    fonts:document.getElementById('opt-fonts').checked,
-    videos:document.getElementById('opt-videos').checked,
-    python:document.getElementById('opt-python').checked,
-    depth:parseInt(document.getElementById('opt-depth').value),
+// ── CLONE ──────────────────────────────────────────────────────────────────
+async function startClone(url) {
+  url = url || document.getElementById('targetUrl').value.trim();
+  if (!url) { notify('Enter a URL', 'err'); return; }
+  const name = document.getElementById('saveName').value.trim() || url.replace(/[^a-z0-9]/gi, '_').substring(0, 40);
+  const opts = {
+    url, name,
+    css: document.getElementById('opt-css').checked,
+    js: document.getElementById('opt-js').checked,
+    images: document.getElementById('opt-img').checked,
+    fonts: document.getElementById('opt-fonts').checked,
+    videos: document.getElementById('opt-videos').checked,
+    python: document.getElementById('opt-python').checked,
+    depth: parseInt(document.getElementById('opt-depth').value),
   };
-  try{
-    const r=await fetch(API+'/clone',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(opts)});
-    const d=await r.json();
-    if(d.id){notify('Clone started: '+name,'success');document.getElementById('targetUrl').value='';document.getElementById('saveName').value='';}
-    else notify('Error: '+d.error,'error');
-  }catch(e){notify('Server unreachable. Run: python3 server.py','error');}
+  try {
+    const r = await fetch(API + '/clone', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(opts) });
+    const d = await r.json();
+    if (d.id) {
+      notify('Started: ' + name, 'ok');
+      document.getElementById('targetUrl').value = '';
+      document.getElementById('saveName').value = '';
+    } else notify('Error: ' + d.error, 'err');
+  } catch (e) { notify('Server unreachable', 'err'); }
 }
 
-async function startBatch(){
-  const urls=document.getElementById('batchUrls').value.split('\n').map(u=>u.trim()).filter(u=>u);
-  if(!urls.length){notify('Enter URLs','error');return;}
-  for(const url of urls){document.getElementById('targetUrl').value=url;await startClone();await new Promise(r=>setTimeout(r,500));}
-  document.getElementById('batchUrls').value='';notify('Batch started: '+urls.length+' sites','success');
+async function startBatch() {
+  const urls = document.getElementById('batchUrls').value.split('\n').map(u => u.trim()).filter(u => u);
+  if (!urls.length) { notify('Enter URLs', 'err'); return; }
+  for (const url of urls) { await startClone(url); await new Promise(r => setTimeout(r, 500)); }
+  document.getElementById('batchUrls').value = '';
+  notify('Batch started: ' + urls.length + ' sites', 'ok');
 }
 
-async function fetchJobs(){
-  try{const r=await fetch(API+'/jobs');jobs=await r.json();renderJobs();updateStats();}catch(e){}
+// ── JOBS ────────────────────────────────────────────────────────────────────
+async function fetchJobs() {
+  try { const r = await fetch(API + '/jobs'); jobs = await r.json(); renderJobs(); updStats(); } catch (e) { }
 }
 
-function renderJobs(){
-  const f=document.getElementById('jobFilter').value.toLowerCase();
-  const list=document.getElementById('jobsList');
-  const filtered=jobs.filter(j=>j.url.toLowerCase().includes(f)||j.name.toLowerCase().includes(f));
-  if(!filtered.length){list.innerHTML='<div style="color:var(--muted);text-align:center;padding:40px">No jobs.</div>';return;}
-  list.innerHTML=filtered.map(j=>`
-    <div class="job-item">
+function renderJobs() {
+  const f = (document.getElementById('jobFilter').value || '').toLowerCase();
+  const list = document.getElementById('jobsList');
+  const filtered = jobs.filter(j => j.url.toLowerCase().includes(f) || j.name.toLowerCase().includes(f));
+  if (!filtered.length) { list.innerHTML = '<div style="color:var(--muted);text-align:center;padding:40px">No jobs.</div>'; return; }
+  list.innerHTML = filtered.map(j => {
+    const pathHtml = j.path ? `<div class="job-path cp" data-path="${esc(j.path)}" title="${esc(j.path)}">📂 ${esc(j.path)}</div>` : '';
+    return `<div class="job-item">
       <div class="job-info">
-        <div class="job-url" title="${j.url}">${j.url}</div>
-        <div class="job-meta">📁 ${j.name} | ${j.files||0} files | ${fmt(j.size||0)} ${j.speed?'| ⚡ '+j.speed:''}</div>
-        ${j.path?`<div class="job-path" title="${j.path}">📂 ${j.path}</div>`:''}
-        <div class="progress"><div class="progress-bar" style="width:${j.progress||0}%"></div></div>
+        <div class="job-url" title="${esc(j.url)}">${esc(j.url)}</div>
+        <div class="job-meta">📁 ${esc(j.name)} | ${j.files || 0} files | ${fmt(j.size || 0)}${j.speed ? ' | ⚡ ' + j.speed : ''}</div>
+        ${pathHtml}
+        <div class="progress"><div class="progress-bar" style="width:${j.progress || 0}%"></div></div>
       </div>
       <span class="job-status status-${j.status}">${j.status}</span>
-      ${j.status==='running'?`<button class="btn btn-sm btn-danger" onclick="cancelJob('${j.id}')" style="margin-left:8px">✕</button>`:''}
-    </div>`).join('');
+      ${j.status === 'running' ? `<button class="btn btn-sm btn-danger cj" data-job="${j.id}">✕</button>` : ''}
+    </div>`;
+  }).join('');
 }
 
-async function cancelJob(id){await fetch(API+'/cancel/'+id,{method:'DELETE'});fetchJobs();}
-async function cancelAll(){await fetch(API+'/cancel-all',{method:'DELETE'});fetchJobs();}
-function clearDone(){jobs=jobs.filter(j=>j.status!=='done');renderJobs();updateStats();}
+async function cancelJob(id) { await fetch(API + '/cancel/' + id, { method: 'DELETE' }); fetchJobs(); }
 
-async function fetchFiles(){
-  try{const r=await fetch(API+'/files');files=await r.json();renderFiles();updateStats();}catch(e){}
+// ── FILES ───────────────────────────────────────────────────────────────────
+async function fetchFiles() {
+  try { const r = await fetch(API + '/files'); files = await r.json(); renderFiles(); updStats(); } catch (e) { }
 }
 
-function renderFiles(){
-  const f=document.getElementById('fileFilter').value.toLowerCase();
-  const tree=document.getElementById('fileTree');
-  const filtered=files.filter(x=>x.name.toLowerCase().includes(f));
-  if(!filtered.length){tree.innerHTML='<div style="color:var(--muted);text-align:center;padding:40px">No saved sites.</div>';return;}
-  tree.innerHTML=filtered.map(x=>`
-    <div class="file-item ${x.isDir?'folder-item':''}" onclick="openItem('${x.path}','${x.isDir}')">
-      <span class="icon">${x.isDir?'📁':gicon(x.name)}</span>
-      <span>${x.name}</span>
-      <span class="size">${x.isDir?(x.count||0)+' items':fmt(x.size)}</span>
-      <button class="btn-copy" onclick="event.stopPropagation();copyPath('${x.path}')">📋 Path</button>
-      <button class="btn btn-sm btn-danger" onclick="event.stopPropagation();deleteItem('${x.path}')">🗑</button>
-    </div>`).join('');
-}
+function renderFiles() {
+  const f = (document.getElementById('fileFilter').value || '').toLowerCase();
+  const tree = document.getElementById('fileTree');
+  const filtered = files.filter(x => x.name.toLowerCase().includes(f));
+  if (!filtered.length) { tree.innerHTML = '<div style="color:var(--muted);text-align:center;padding:40px">No saved sites.</div>'; return; }
+  tree.innerHTML = filtered.map(x => `<div class="file-row ${x.isDir ? 'folder' : ''}">
+    <span class="icon">${x.isDir ? '📁' : gicon(x.name)}</span>
+    <span class="name" data-path="${esc(x.path)}" data-dir="${x.isDir}">${esc(x.name)}</span>
+    <span class="size">${x.isDir ? (x.count || 0) + ' items' : fmt(x.size)}</span>
+    <button class="btn-copy" data-path="${esc(x.path)}">📋 Path</button>
+    <button class="btn btn-sm btn-danger" data-del="${esc(x.path)}">🗑</button>
+  </div>`).join('');
 
-function gicon(n){const e=n.split('.').pop().toLowerCase();return{html:'🟩',css:'🔵',js:'🟨',py:'🐍',json:'📋',png:'🟪',jpg:'🟪',svg:'🎨',pdf:'📕',mp4:'🎬'}[e]||'📄';}
-
-function openItem(path,isDir){
-  const p=document.getElementById('preview');
-  if(isDir){
-    p.innerHTML=`<div style="color:var(--accent2);margin-bottom:8px">📁 Folder Location:</div>
-      <code style="background:var(--bg);padding:8px 12px;border-radius:6px;display:block;word-break:break-all;font-size:0.85rem">${path}</code>
-      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-secondary" onclick="copyPath('${path}')">📋 Copy Path</button>
-        <button class="btn btn-primary" onclick="downloadFolder('${path}')">⬇ Download ZIP</button>
-      </div>`;
-  } else {
-    p.innerHTML=`<code style="font-size:0.8rem;word-break:break:all">${path}</code>
-      <div style="margin-top:12px">
-        <button class="btn btn-secondary" onclick="copyPath('${path}')">📋 Copy Path</button>
-      </div>`;
-  }
-}
-
-function copyPath(path){
-  navigator.clipboard.writeText(path);
-  notify('Path copied to clipboard','success');
-}
-
-async function downloadFolder(path){
-  // Tell server to make a zip, then download it
-  try{
-    const r=await fetch(API+'/zip?path='+encodeURIComponent(path));
-    if(r.ok){
-      const blob=await r.blob();
-      const url=URL.createObjectURL(blob);
-      const a=document.createElement('a');
-      a.href=url;a.download=path.split('/').pop()+'.zip';a.click();
-      URL.revokeObjectURL(url);
-      notify('Download started','success');
-    } else {
-      notify('Could not create ZIP','error');
-    }
-  }catch(e){notify('Server error','error');}
-}
-
-async function deleteItem(path){
-  if(!confirm('Delete: '+path+'?\n\nThis cannot be undone.'))return;
-  await fetch(API+'/delete?path='+encodeURIComponent(path),{method:'DELETE'});
-  notify('Deleted: '+path.split('/').pop(),'success');
-  fetchFiles();
-}
-
-async function deleteAllClones(){
-  if(!confirm('Delete ALL saved clones? This cannot be undone.'))return;
-  await fetch(API+'/delete-all',{method:'DELETE'});
-  notify('All clones deleted','success');
-  fetchFiles();
-}
-
-function refreshFiles(){fetchFiles();}
-
-function switchTab(t){
-  activeTab=t;
-  ['jobs','files','log'].forEach(x=>{
-    document.getElementById('tab-'+x).classList.toggle('active',x===t);
-    document.getElementById('panel-'+x).style.display=x===t?'':'none';
+  // Attach events
+  tree.querySelectorAll('.name').forEach(el => {
+    el.addEventListener('click', () => openItem(el.dataset.path, el.dataset.dir === 'true'));
+  });
+  tree.querySelectorAll('.btn-copy').forEach(el => {
+    el.addEventListener('click', () => {
+      navigator.clipboard.writeText(el.dataset.path);
+      notify('Path copied', 'ok');
+    });
+  });
+  tree.querySelectorAll('[data-del]').forEach(el => {
+    el.addEventListener('click', () => deleteItem(el.dataset.del));
   });
 }
 
-function fmt(b){return b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(1)+' MB';}
-function updateStats(){
-  document.getElementById('stat-jobs').textContent=jobs.length;
-  document.getElementById('stat-done').textContent=jobs.filter(j=>j.status==='done').length;
-  document.getElementById('stat-size').textContent=fmt(files.reduce((s,f)=>s+(f.size||0),0));
-}
-function clearForm(){document.getElementById('targetUrl').value='';document.getElementById('saveName').value='';}
+function esc(s) { return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 
-setInterval(()=>{checkServer();fetchJobs();fetchFiles();},2000);
-checkServer();fetchJobs();fetchFiles();
+async function openItem(path, isDir) {
+  const p = document.getElementById('preview');
+  if (!isDir) {
+    p.innerHTML = '<code style="font-size:0.8rem;word-break:break-all">' + path + '</code>';
+    return;
+  }
+  try {
+    const r = await fetch(API + '/browse?path=' + encodeURIComponent(path));
+    if (r.ok) {
+      const html = await r.text();
+      const blob = new Blob([html], {type: 'text/html'});
+      const blobUrl = URL.createObjectURL(blob);
+      p.innerHTML = '<iframe src="' + blobUrl + '" style="width:100%;height:350px;border:1px solid var(--border);border-radius:6px;background:#fff"></iframe>' +
+        '<div style="margin-top:8px;font-size:0.75rem;color:var(--muted);font-family:monospace;word-break:break-all">' + path + '</div>' +
+        '<div style="margin-top:8px;display:flex;gap:8px">' +
+        '<button class="btn btn-secondary" id="btnCopyPath">📋 Copy Path</button>' +
+        '<button class="btn btn-primary" id="btnDlZip">⬇ Download ZIP</button>' +
+        '</div>';
+      document.getElementById('btnCopyPath').onclick = () => { navigator.clipboard.writeText(path); notify('Copied','ok'); };
+      document.getElementById('btnDlZip').onclick = () => downloadZip(path);
+    } else {
+      const d = await r.json();
+      p.innerHTML = '<span style="color:var(--red)">' + (d.error || 'Error') + '</span><br><code>' + path + '</code>';
+    }
+  } catch (e) {
+    p.innerHTML = 'Error: ' + e.message + '<br><code>' + path + '</code>';
+  }
+}
+
+async function downloadZip(path) {
+  try {
+    const r = await fetch(API + '/zip?path=' + encodeURIComponent(path));
+    if (r.ok) {
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = path.split('/').pop() + '.zip'; a.click();
+      URL.revokeObjectURL(url);
+      notify('Download started', 'ok');
+    } else notify('ZIP failed', 'err');
+  } catch (e) { notify('Server error', 'err'); }
+}
+
+async function deleteItem(path) {
+  if (!confirm('Delete?\n\n' + path)) return;
+  await fetch(API + '/delete?path=' + encodeURIComponent(path), { method: 'DELETE' });
+  notify('Deleted', 'ok');
+  fetchFiles();
+}
+
+// ── STATS ───────────────────────────────────────────────────────────────────
+function updStats() {
+  document.getElementById('stat-jobs').textContent = jobs.length;
+  document.getElementById('stat-done').textContent = jobs.filter(j => j.status === 'done').length;
+  document.getElementById('stat-size').textContent = fmt(files.reduce((s, f) => s + (f.size || 0), 0));
+}
+
+// ── TABS ────────────────────────────────────────────────────────────────────
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    const tab = t.dataset.tab;
+    ['jobs', 'files', 'log'].forEach(x => {
+      document.getElementById('panel-' + x).style.display = x === tab ? '' : 'none';
+    });
+  });
+});
+
+// ── EVENT BINDING ──────────────────────────────────────────────────────────
+document.getElementById('btnClone').addEventListener('click', () => startClone());
+document.getElementById('btnClear').addEventListener('click', () => { document.getElementById('targetUrl').value = ''; document.getElementById('saveName').value = ''; });
+document.getElementById('btnBatch').addEventListener('click', startBatch);
+document.getElementById('btnClearDone').addEventListener('click', () => { jobs = jobs.filter(j => j.status !== 'done'); renderJobs(); updStats(); });
+document.getElementById('btnCancelAll').addEventListener('click', async () => { await fetch(API + '/cancel-all', { method: 'DELETE' }); fetchJobs(); });
+document.getElementById('btnRefresh').addEventListener('click', fetchFiles);
+document.getElementById('btnDelAll').addEventListener('click', async () => { if (!confirm('Delete ALL clones?')) return; await fetch(API + '/delete-all', { method: 'DELETE' }); fetchFiles(); });
+document.getElementById('jobFilter').addEventListener('input', renderJobs);
+document.getElementById('fileFilter').addEventListener('input', renderFiles);
+
+// ── INIT ───────────────────────────────────────────────────────────────────
+setInterval(() => { checkServer(); fetchJobs(); fetchFiles(); }, 2000);
+checkServer(); fetchJobs(); fetchFiles();
+
+// ── EVENT DELEGATION ──────────────────────────────────────────────────────
+document.getElementById('jobsList').addEventListener('click', (e) => {
+  const cp = e.target.closest('.cp');
+  if (cp) {
+    navigator.clipboard.writeText(cp.dataset.path);
+    notify('Path copied', 'ok');
+    return;
+  }
+  const cj = e.target.closest('.cj');
+  if (cj) {
+    cancelJob(cj.dataset.job);
+    return;
+  }
+});
 </script>
 </body>
 </html>
