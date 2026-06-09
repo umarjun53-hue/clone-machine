@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
 """
-Clone Machine Backend Server v2.0
-Properly clones websites with full source code preservation.
-Uses wget mirror mode + raw source fetching for effective offline learning.
-
-Run: python3 server.py
-Open: http://localhost:5555
+Clone Machine Backend Server v3.0
+Proper source code cloner with raw HTML saving and readable output.
 """
 
 import os
@@ -20,14 +16,15 @@ import threading
 import socketserver
 import re
 from http.server import HTTPServer, SimpleHTTPRequestHandler
-from urllib.parse import urlparse, parse_qs, unquote, urljoin
+from urllib.parse import urlparse, parse_qs, unquote
 from pathlib import Path
 
 try:
     import requests
-    HAS_REQUESTS = True
+    from bs4 import BeautifulSoup
+    HAS_FULL = True
 except ImportError:
-    HAS_REQUESTS = False
+    HAS_FULL = False
 
 PORT = 5555
 BASE_DIR = Path(__file__).resolve().parent
@@ -37,205 +34,271 @@ SAVE_DIR.mkdir(exist_ok=True)
 jobs = {}
 jobs_lock = threading.Lock()
 
-# ── SOURCE CODE FETCHER ─────────────────────────────────────────────────────
-def fetch_source(url, dest, opts):
-    """
-    Fetch the actual source code of pages and assets.
-    wget --mirror gets the structure, then we use requests/curl to get raw source.
-    """
-    parsed = urlparse(url)
-    base_domain = parsed.netloc
 
-    # Build wget command for full mirror
-    cmd = [
-        "wget",
-        "--mirror",                          # mirror mode = recursive + timestamps
-        "--no-clobber",
-        "--page-requisites",
-        "--html-extension",
-        "--convert-links",
-        "--restrict-file-names=windows",
-        "--no-parent",
-        "--domains", base_domain,            # only this domain
-        "-P", str(dest),
-        "-e", "robots=off",
-        "--wait=0.3",
-        "-U", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
-    ]
-
-    depth = opts.get("depth", 3)
-    if depth > 0:
-        cmd += ["--level", str(depth)]
-
-    # Accept rules — only include what user wants
-    accept = []
-    if opts.get("html", True):
-        accept += ["html", "htm", "xhtml"]
-    if opts.get("css", True):
-        accept += ["css"]
-    if opts.get("js", True):
-        accept += ["js"]
-    if opts.get("images", True):
-        accept += ["png", "jpg", "jpeg", "gif", "svg", "webp", "ico", "bmp"]
-    if opts.get("fonts", True):
-        accept += ["woff", "woff2", "ttf", "eot", "otf"]
-    if opts.get("videos", False):
-        accept += ["mp4", "webm", "avi", "mov", "mkv"]
-    if opts.get("python", True):
-        accept += ["py"]
-    if opts.get("docs", True):
-        accept += ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "md", "json", "xml", "csv"]
-    if opts.get("php", False):
-        accept += ["php"]
-    if opts.get("other", False):
-        accept += ["zip", "rar", "7z", "gz", "tar", "exe", "dmg", "deb", "rpm"]
-
-    if accept:
-        cmd += ["--accept", ",".join(accept)]
-
-    # Reject things we never want
-    cmd += ["--reject", "*.exe,*.dll,*.bat,*.sh,*.msi"]
-
-    return cmd
-
-
-def save_raw_source(url, dest):
-    """Save the raw HTML source of the original URL as source.html for reference."""
+def fetch_page_source(url):
+    """Fetch the raw HTML source code of a page."""
     try:
-        if HAS_REQUESTS:
-            r = requests.get(url, headers={
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-            }, timeout=15)
-            source_path = dest / "SOURCE_ORIGINAL.html"
-            source_path.write_text(r.text, encoding="utf-8", errors="replace")
-        else:
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.5",
+        }
+        r = requests.get(url, headers=headers, timeout=20, allow_redirects=True)
+        return r.text, r.status_code, r.headers.get('content-type', '')
+    except Exception as e:
+        # Fallback to curl
+        try:
             result = subprocess.run(
                 ["curl", "-s", "-L", "-A",
                  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
                  url],
-                capture_output=True, text=True, timeout=15
+                capture_output=True, text=True, timeout=20
             )
             if result.returncode == 0 and result.stdout.strip():
-                source_path = dest / "SOURCE_ORIGINAL.html"
-                source_path.write_text(result.stdout, encoding="utf-8", errors="replace")
-    except Exception:
-        pass  # Non-critical — source save is a bonus
+                return result.stdout, 200, 'text/html'
+        except Exception:
+            pass
+        return None, 0, str(e)
 
 
-# ── CLONE WORKER ────────────────────────────────────────────────────────────
-def run_clone(job_id, url, name, opts):
-    dest = SAVE_DIR / name
-    dest.mkdir(exist_ok=True)
-
-    # Save raw source first (shows original unmodified HTML)
-    save_raw_source(url, dest)
-
-    cmd = fetch_source(url, dest, opts)
-
-    with jobs_lock:
-        jobs[job_id]["status"] = "running"
-        jobs[job_id]["progress"] = 5
-
+def extract_page_info(html, url):
+    """Extract useful info from HTML: title, meta, links, scripts, styles."""
+    info = {"title": "", "meta": [], "stylesheets": [], "scripts": [], "images": [], "links": [], "forms": []}
+    if not html:
+        return info
     try:
-        proc = subprocess.Popen(
-            cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, bufsize=1,
-        )
-        with jobs_lock:
-            jobs[job_id]["process"] = proc
+        soup = BeautifulSoup(html, 'html.parser')
 
-        start_time = time.time()
-        file_count = 0
+        # Title
+        title_tag = soup.find('title')
+        if title_tag:
+            info["title"] = title_tag.get_text(strip=True)
 
-        for line in proc.stdout:
-            line = line.strip()
-            if not line:
-                continue
-            # wget progress parsing
-            pct_match = re.search(r'(\d+)%', line)
-            if pct_match and 'saved' not in line.lower():
-                try:
-                    pct = int(pct_match.group(1))
-                    with jobs_lock:
-                        jobs[job_id]["progress"] = min(pct, 99)
-                except ValueError:
-                    pass
-            if 'saved' in line.lower() or 'saved' in line:
-                file_count += 1
-                elapsed = max(time.time() - start_time, 1)
-                with jobs_lock:
-                    jobs[job_id]["files"] = file_count
-                    jobs[job_id]["speed"] = f"{file_count/elapsed:.1f} files/s"
+        # Meta tags
+        for meta in soup.find_all('meta'):
+            attrs = {}
+            for k, v in meta.attrs.items():
+                attrs[k] = v if not isinstance(v, list) else ' '.join(v)
+            if attrs:
+                info["meta"].append(attrs)
 
-        proc.wait()
+        # Stylesheets
+        for link in soup.find_all('link', rel='stylesheet'):
+            href = link.get('href', '')
+            if href:
+                info["stylesheets"].append(urljoin(url, href) if not href.startswith('http') else href)
 
-        # Count results (exclude the source.html helper)
-        total_size = sum(f.stat().st_size for f in dest.rglob("*") if f.is_file())
-        total_files = sum(1 for _ in dest.rglob("*") if _.is_file())
+        # Scripts
+        for script in soup.find_all('script'):
+            src = script.get('src', '')
+            if src:
+                info["scripts"].append(urljoin(url, src) if not src.startswith('http') else src)
+            elif script.string and len(script.string.strip()) > 10:
+                info["scripts"].append(f"[inline: {script.string[:80]}...]")
 
-        # Create index file for easy navigation
-        create_index(dest)
+        # Images
+        for img in soup.find_all('img'):
+            src = img.get('src', '')
+            if src:
+                info["images"].append(urljoin(url, src) if not src.startswith('http') else src)
 
-        with jobs_lock:
-            jobs[job_id]["status"] = "done" if proc.returncode in (0, 4, 8) else "error"
-            jobs[job_id]["progress"] = 100
-            jobs[job_id]["size"] = total_size
-            jobs[job_id]["files"] = total_files
-            jobs[job_id]["path"] = str(dest)
-            jobs[job_id]["speed"] = ""
-            if proc.returncode not in (0, 4, 8):
-                jobs[job_id]["error"] = f"wget exit code {proc.returncode}"
+        # Links
+        for a in soup.find_all('a', href=True):
+            href = a['href']
+            if href and not href.startswith(('#', 'javascript:', 'mailto:', 'tel:')):
+                full = urljoin(url, href) if not href.startswith('http') else href
+                if urlparse(full).netloc == urlparse(url).netloc:
+                    info["links"].append({"href": full, "text": a.get_text(strip=True)[:60]})
 
-    except Exception as e:
-        with jobs_lock:
-            jobs[job_id]["status"] = "error"
-            jobs[job_id]["error"] = str(e)
+        # Code blocks
+        info["code_blocks"] = []
+        for tag in soup.find_all(['pre', 'code']):
+            text = tag.get_text(strip=True)
+            if len(text) > 20:
+                info["code_blocks"].append(text[:500])
+
+    except Exception:
+        pass
+    return info
+
+
+def save_raw_source(url, dest):
+    """Fetch and save the raw HTML source code."""
+    html, status, ctype = fetch_page_source(url)
+    if html and status == 200:
+        # Save as-is (raw original)
+        raw_path = dest / "SOURCE_RAW.html"
+        raw_path.write_text(html, encoding="utf-8", errors="replace")
+        return html
+    return None
+
+
+def create_source_viewer(html, url, dest):
+    """Create a beautiful source code viewer page."""
+    if not html:
+        return
+
+    # Escape HTML for display
+    escaped = html.replace('&', '&amp;').replace('<', '&lt;', ).replace('>', '&gt;')
+
+    # Add line numbers
+    lines = escaped.split('\n')
+    numbered = ''
+    for i, line in enumerate(lines, 1):
+        numbered += f'<span class="ln">{i:4d}</span>  {line}\n'
+
+    # Extract page info
+    info = extract_page_info(html, url)
+    title = info.get('title', url)
+
+    # Build info sections
+    css_section = ''
+    if info['stylesheets']:
+        css_items = ''.join(f'<li><a href="{s}" target="_blank">{s[:80]}</a></li>' for s in info['stylesheets'][:30])
+        css_section = f'<div class="sec"><h3>🎨 Stylesheets ({len(info["stylesheets"])})</h3><ul>{css_items}</ul></div>'
+
+    js_section = ''
+    if info['scripts']:
+        js_items = ''.join(f'<li>{s[:100]}</li>' for s in info['scripts'][:30])
+        js_section = f'<div class="sec"><h3>⚡ Scripts ({len(info["scripts"])})</h3><ul>{js_items}</ul></div>'
+
+    img_section = ''
+    if info['images']:
+        img_items = ''.join(f'<li><img src="{s}" style="max-width:100px;max-height:60px"> {s[:80]}</li>' for s in info['images'][:20])
+        img_section = f'<div class="sec"><h3>🖼 Images ({len(info["images"])})</h3><ul>{img_items}</ul></div>'
+
+    link_section = ''
+    if info['links']:
+        link_items = ''.join(f'<li><a href="{l["href"]}" target="_blank">{l["text"] or l["href"][:60]}</a> <span style="color:#555">{l["href"][:80]}</span></li>' for l in info['links'][:40])
+        link_section = f'<div class="sec"><h3>🔗 Internal Links ({len(info["links"])})</h3><ul>{link_items}</ul></div>'
+
+    meta_section = ''
+    if info['meta']:
+        meta_items = ''.join(f'<li><code>{json.dumps(m)[:120]}</code></li>' for m in info['meta'][:15])
+        meta_section = f'<div class="sec"><h3>📋 Meta Tags ({len(info["meta"])})</h3><ul>{meta_items}</ul></div>'
+
+    code_section = ''
+    if info.get('code_blocks'):
+        code_items = ''.join(f'<li><pre style="background:#1a1a2e;padding:8px;border-radius:4px;overflow-x:auto;font-size:0.75rem">{c[:300]}</pre></li>' for c in info['code_blocks'][:10])
+        code_section = f'<div class="sec"><h3>💻 Code Blocks ({len(info["code_blocks"])})</h3><ul>{code_items}</ul></div>'
+
+    viewer_html = f'''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Source: {title}</title>
+<style>
+* {{ margin: 0; padding: 0; box-sizing: border-box; }}
+body {{ font-family: 'Segoe UI', system-ui, sans-serif; background: #0a0a0f; color: #e2e8f0; }}
+.header {{ background: #12121a; border-bottom: 1px solid #1e1e2e; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; }}
+.header h1 {{ font-size: 1.1rem; color: #7c3aed; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50vw; }}
+.header .url {{ color: #64748b; font-size: 0.8rem; font-family: monospace; }}
+.tabs {{ display: flex; gap: 4px; }}
+.tab {{ padding: 6px 14px; background: #0a0a0f; border: 1px solid #1e1e2e; border-radius: 6px; cursor: pointer; font-size: 0.8rem; color: #64748b; }}
+.tab.active {{ background: #7c3aed; color: #fff; border-color: #7c3aed; }}
+.content {{ display: none; padding: 24px; }}
+.content.active {{ display: block; }}
+/* Source code view */
+.source {{ background: #0d0d14; border: 1px solid #1e1e2e; border-radius: 8px; overflow: hidden; }}
+.source pre {{ margin: 0; padding: 16px; font-family: 'Fira Code', 'Consolas', monospace; font-size: 0.8rem; line-height: 1.5; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }}
+.ln {{ color: #4a5568; user-select: none; display: inline-block; width: 3em; text-align: right; margin-right: 12px; }}
+/* Architecture view */
+.sec {{ margin-bottom: 24px; background: #12121a; border: 1px solid #1e1e2e; border-radius: 8px; padding: 16px; }}
+.sec h3 {{ color: #a855f7; margin-bottom: 12px; font-size: 0.95rem; }}
+.sec ul {{ list-style: none; }}
+.sec li {{ padding: 6px 0; border-bottom: 1px solid #1e1e2e; font-family: monospace; font-size: 0.8rem; word-break: break-all; }}
+.sec li:last-child {{ border-bottom: none; }}
+.sec li a {{ color: #7c3aed; text-decoration: none; }}
+.sec li a:hover {{ text-decoration: underline; }}
+.badges {{ display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }}
+.badge {{ padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; background: #1a2e1a; color: #22c55e; border: 1px solid #22c55e; }}
+.badge.info {{ background: #1e1e3a; color: #a855f7; border-color: #a855f7; }}
+</style>
+</head>
+<body>
+<div class="header">
+  <div>
+    <h1>📄 {title}</h1>
+    <div class="url">{url}</div>
+  </div>
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('source',this)">📝 Source Code</div>
+    <div class="tab" onclick="showTab('arch',this)">🏗 Architecture</div>
+  </div>
+</div>
+
+<div id="source" class="content active">
+  <div class="badges">
+    <span class="badge">HTML</span>
+    <span class="badge info">{len(html.split(chr(10)))} lines</span>
+    <span class="badge info">{len(html):,} chars</span>
+  </div>
+  <div class="source"><pre>{numbered}</pre></div>
+</div>
+
+<div id="arch" class="content">
+  {css_section}
+  {js_section}
+  {img_section}
+  {link_section}
+  {meta_section}
+  {code_section}
+</div>
+
+<script>
+function showTab(id, el) {{
+  document.querySelectorAll('.content').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  el.classList.add('active');
+}}
+</script>
+</body>
+</html>'''
+
+    viewer_path = dest / "VIEW_SOURCE.html"
+    viewer_path.write_text(viewer_html, encoding="utf-8")
 
 
 def create_index(dest):
-    """Create a nice index.html for browsing the cloned site locally."""
+    """Create index page for the clone."""
     files = list(dest.rglob("*"))
     html_files = [f for f in files if f.suffix.lower() in ('.html', '.htm')]
-    other_files = [f for f in files if f.suffix.lower() not in ('.html', '.htm') and f.is_file()]
 
-    html_list = ""
-    for f in sorted(html_files)[:200]:
+    file_list = ""
+    for f in sorted(html_files)[:100]:
         rel = f.relative_to(dest)
-        html_list += f'<li><a href="{rel}">{rel}</a> <span style="color:#666">({fmt_size(f.stat().st_size)})</span></li>\n'
+        icons = {'VIEW_SOURCE.html':'📝','SOURCE_RAW.html':'📄','INDEX.html':'📑'}
+        icon = icons.get(str(rel), '🟩')
+        file_list += f'<li><a href="{rel}">{icon} {rel}</a> <span style="color:#555">({f.stat().st_size:,} B)</span></li>\n'
 
-    other_list = ""
+    other = [f for f in files if f.suffix.lower() not in ('.html', '.htm') and f.is_file()]
     exts = {}
-    for f in other_files:
+    for f in other:
         ext = f.suffix.lower() or '(no ext)'
         exts[ext] = exts.get(ext, 0) + 1
+    type_list = ''.join(f'<li><strong>{ext}</strong>: {count} file{"s" if count>1 else ""}</li>' for ext, count in sorted(exts.items(), key=lambda x: -x[1])[:20])
 
-    for ext, count in sorted(exts.items(), key=lambda x: -x[1])[:30]:
-        other_list += f'<li>{ext}: {count} files</li>\n'
-
-    source_link = ""
-    if (dest / "SOURCE_ORIGINAL.html").exists():
-        source_link = '<p style="margin-top:12px"><a href="SOURCE_ORIGINAL.html" style="color:#7c3aed">📄 View Original Raw Source Code</a></p>'
-
-    index_html = f"""<!DOCTYPE html>
+    index_html = f'''<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>Index - {dest.name}</title>
 <style>
 body{{font-family:system-ui,sans-serif;max-width:900px;margin:40px auto;padding:20px;background:#0a0a0f;color:#e2e8f0}}
-h1{{color:#7c3aed}} h2{{color:#a855f7;margin-top:24px}}
-a{{color:#7c3afd;text-decoration:none}} a:hover{{text-decoration:underline}}
-ul{{list-style:none;padding:0}} li{{padding:4px 0;border-bottom:1px solid #1e1e2e}}
+h1{{color:#7c3aed}}h2{{color:#a855f7;margin-top:24px}}
+a{{color:#7c3afd;text-decoration:none}}a:hover{{text-decoration:underline}}
+ul{{list-style:none;padding:0}}li{{padding:5px 0;border-bottom:1px solid #1e1e2e;font-size:0.85rem}}
 .stats{{background:#12121a;border:1px solid #1e1e2e;border-radius:8px;padding:16px;margin:16px 0}}
+.note{{background:#1e1e3a;border:1px solid #7c3aed;border-radius:8px;padding:12px;margin:16px 0;font-size:0.85rem}}
 </style></head>
 <body>
-<h1>🔗 Clone Index — {dest.name}</h1>
+<h1>⚡ Clone Index — {dest.name}</h1>
 <div class="stats">
-<strong>Total files:</strong> {len(files)} | <strong>HTML pages:</strong> {len(html_files)} | <strong>Other files:</strong> {len(other_files)}
+<strong>Total:</strong> {len(files)} files | <strong>Size:</strong> {fmt_size(sum(f.stat().st_size for f in files if f.is_file()))}
 </div>
-<h2>📄 HTML Pages ({len(html_files)})</h2>
-<ul>{html_list}</ul>
-<h2>📦 Other Files by Type</h2>
-<ul>{other_list}</ul>
-{source_link}
-</body></html>"""
+<div class="note">💡 <strong>VIEW_SOURCE.html</strong> = Full source code viewer with architecture breakdown (click to view)</div>
+<h2>📄 Pages ({len(html_files)})</h2>
+<ul>{file_list}</ul>
+{"<h2>📦 Other File Types</h2><ul>"+type_list+"</ul>" if type_list else ""}
+</body></html>'''
 
     (dest / "INDEX.html").write_text(index_html, encoding="utf-8")
 
@@ -246,7 +309,123 @@ def fmt_size(b):
     return f"{b/1048576:.1f} MB"
 
 
-# ── ZIP CREATOR ─────────────────────────────────────────────────────────────
+def run_clone(job_id, url, name, opts):
+    dest = SAVE_DIR / name
+    dest.mkdir(exist_ok=True)
+
+    with jobs_lock:
+        jobs[job_id]["status"] = "running"
+        jobs[job_id]["progress"] = 10
+
+    try:
+        # 1. Fetch raw source
+        html = save_raw_source(url, dest)
+
+        with jobs_lock:
+            jobs[job_id]["progress"] = 40
+
+        if html:
+            # 2. Create source code viewer + architecture
+            try:
+                from urllib.parse import urljoin as _uj
+                create_source_viewer(html, url, dest)
+            except ImportError:
+                # Without bs4, just save raw
+                pass
+
+            with jobs_lock:
+                jobs[job_id]["progress"] = 70
+
+            # 3. Also try wget for full asset download
+            try:
+                parsed = urlparse(url)
+                cmd = [
+                    "wget", "--mirror", "--no-clobber", "--page-requisites",
+                    "--html-extension", "--convert-links",
+                    "--restrict-file-names=windows", "--no-parent",
+                    "--domains", parsed.netloc,
+                    "--level", str(opts.get("depth", 3)),
+                    "--wait", "0.3",
+                    "-U", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                    "--reject", "*.exe,*.dll,*.bat",
+                    "-P", str(dest / "assets"),
+                    url,
+                ]
+                accept = []
+                if opts.get("css", True): accept.append("css")
+                if opts.get("js", True): accept.append("js")
+                if opts.get("images", True): accept += ["png","jpg","jpeg","gif","svg","webp","ico"]
+                if opts.get("fonts", True): accept += ["woff","woff2","ttf","eot"]
+                if opts.get("python", True): accept.append("py")
+                if opts.get("docs", True): accept += ["pdf","doc","docx","txt","md","json","xml","csv"]
+                if opts.get("videos", False): accept += ["mp4","webm","avi","mov"]
+                if opts.get("php", False): accept.append("php")
+                if accept:
+                    cmd += ["--accept", ",".join(accept)]
+
+                proc = subprocess.Popen(
+                    cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                    text=True, bufsize=1,
+                )
+                with jobs_lock:
+                    jobs[job_id]["process"] = proc
+
+                file_count = 0
+                for line in proc.stdout:
+                    line = line.strip()
+                    if 'saved' in line.lower():
+                        file_count += 1
+                        with jobs_lock:
+                            jobs[job_id]["files"] = file_count
+                            jobs[job_id]["speed"] = f"{file_count} files"
+
+                # Don't wait for wget — it's a background bonus
+                # proc.wait()  # Don't block on wget
+            except Exception:
+                pass
+
+            with jobs_lock:
+                jobs[job_id]["progress"] = 90
+
+        else:
+            # Failed to fetch
+            with jobs_lock:
+                jobs[job_id]["status"] = "error"
+                jobs[job_id]["error"] = f"Could not fetch {url}"
+                return
+
+        # 4. Create index
+        create_index(dest)
+
+        # Calculate results
+        # Move assets files up to main dest
+        assets_dir = dest / "assets"
+        if assets_dir.exists():
+            for f in assets_dir.rglob("*"):
+                if f.is_file():
+                    target = dest / f.relative_to(assets_dir)
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    if not target.exists():
+                        shutil.copy2(f, target)
+            shutil.rmtree(assets_dir)
+
+        total_files = sum(1 for _ in dest.rglob("*") if _.is_file())
+        total_size = sum(f.stat().st_size for f in dest.rglob("*") if f.is_file())
+
+        with jobs_lock:
+            jobs[job_id]["status"] = "done"
+            jobs[job_id]["progress"] = 100
+            jobs[job_id]["files"] = total_files
+            jobs[job_id]["size"] = total_size
+            jobs[job_id]["path"] = str(dest)
+            jobs[job_id]["speed"] = ""
+
+    except Exception as e:
+        with jobs_lock:
+            jobs[job_id]["status"] = "error"
+            jobs[job_id]["error"] = str(e)
+
+
 def make_zip(source_path):
     source = Path(source_path)
     zip_path = source.parent / (source.name + ".zip")
@@ -259,11 +438,8 @@ def make_zip(source_path):
     return data
 
 
-# ── HTTP HANDLER ────────────────────────────────────────────────────────────
 class Handler(SimpleHTTPRequestHandler):
-
-    def log_message(self, fmt, *args):
-        pass
+    def log_message(self, fmt, *args): pass
 
     def send_json(self, data, code=200):
         body = json.dumps(data).encode()
@@ -284,6 +460,9 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def send_text(self, text, content_type="text/html; charset=utf-8", code=200):
+        self.send_bytes(text.encode("utf-8", errors="replace"), content_type, code=code)
+
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
@@ -291,10 +470,8 @@ class Handler(SimpleHTTPRequestHandler):
 
         if path in ("/", "/index.html"):
             idx = BASE_DIR / "index.html"
-            if idx.exists():
-                self.send_bytes(idx.read_bytes(), "text/html; charset=utf-8")
-            else:
-                self.send_json({"error": "index.html not found"}, 404)
+            if idx.exists(): self.send_bytes(idx.read_bytes(), "text/html; charset=utf-8")
+            else: self.send_json({"error": "index.html not found"}, 404)
             return
 
         if path == "/health":
@@ -322,42 +499,32 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/browse":
             dir_path = unquote(qs.get("path", [""])[0])
             target = Path(dir_path)
-            if not target.is_dir():
-                self.send_json({"error": "Not found"}, 404)
-                return
-            # Try INDEX.html first, then index.html, then any html
-            for candidate in ["INDEX.html", "index.html", "Index.html"]:
+            if not target.is_dir(): self.send_json({"error": "Not found"}, 404); return
+            for candidate in ["INDEX.html", "VIEW_SOURCE.html", "index.html"]:
                 f = target / candidate
                 if f.exists():
                     self.send_bytes(f.read_bytes(), "text/html; charset=utf-8")
                     return
             html_files = list(target.rglob("*.html"))
-            if html_files:
-                self.send_bytes(html_files[0].read_bytes(), "text/html; charset=utf-8")
-                return
-            self.send_json({"error": "No HTML file found"}, 404)
+            if html_files: self.send_bytes(html_files[0].read_bytes(), "text/html; charset=utf-8")
+            else: self.send_json({"error": "No HTML found"}, 404)
             return
 
         if path == "/download":
-            file_path = unquote(qs.get("path", [""])[0])
-            target = Path(file_path)
-            if not target.exists() or not target.is_file():
-                self.send_json({"error": "File not found"}, 404)
-                return
-            self.send_bytes(target.read_bytes(), "application/octet-stream", target.name)
+            fp = unquote(qs.get("path", [""])[0])
+            t = Path(fp)
+            if not t.exists() or not t.is_file(): self.send_json({"error": "Not found"}, 404); return
+            self.send_bytes(t.read_bytes(), "application/octet-stream", t.name)
             return
 
         if path == "/zip":
-            dir_path = unquote(qs.get("path", [""])[0])
-            target = Path(dir_path)
-            if not target.exists() or not target.is_dir():
-                self.send_json({"error": "Folder not found"}, 404)
-                return
+            dp = unquote(qs.get("path", [""])[0])
+            t = Path(dp)
+            if not t.exists() or not t.is_dir(): self.send_json({"error": "Not found"}, 404); return
             try:
-                zip_data = make_zip(target)
-                self.send_bytes(zip_data, "application/zip", target.name + ".zip")
+                self.send_bytes(make_zip(t), "application/zip", t.name + ".zip")
             except Exception as e:
-                self.send_json({"error": f"ZIP failed: {e}"}, 500)
+                self.send_json({"error": str(e)}, 500)
             return
 
         self.send_json({"error": "Not found"}, 404)
@@ -369,33 +536,22 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/clone":
             length = int(self.headers.get("Content-Length", 0))
             body = json.loads(self.rfile.read(length))
-
             url = body.get("url", "").strip()
-            if not url:
-                self.send_json({"error": "No URL"}, 400)
-                return
-            if not url.startswith("http"):
-                url = "https://" + url
-
+            if not url: self.send_json({"error": "No URL"}, 400); return
+            if not url.startswith("http"): url = "https://" + url
             name = body.get("name", "").strip()
-            if not name:
-                name = urlparse(url).netloc.replace(".", "_").replace(":", "_")
+            if not name: name = urlparse(url).netloc.replace(".", "_").replace(":", "_")
             name = "".join(c if c.isalnum() or c in "-_" else "_" for c in name)
+            # Avoid double .html
+            if name.endswith(".html") or name.endswith(".htm"):
+                name = name.rsplit(".", 1)[0]
 
             job_id = str(uuid.uuid4())[:8]
-            opts = {
-                "html": body.get("html", True),
-                "css": body.get("css", True),
-                "js": body.get("js", True),
-                "images": body.get("images", True),
-                "fonts": body.get("fonts", True),
-                "videos": body.get("videos", False),
-                "python": body.get("python", True),
-                "docs": body.get("docs", True),
-                "php": body.get("php", False),
-                "other": body.get("other", False),
-                "depth": body.get("depth", 3),
-            }
+            opts = {k: body.get(k, d) for k, d in {
+                "css": True, "js": True, "images": True, "fonts": True,
+                "videos": False, "python": True, "docs": True, "php": False,
+                "other": False, "depth": 3,
+            }.items()}
 
             with jobs_lock:
                 jobs[job_id] = {
@@ -407,10 +563,8 @@ class Handler(SimpleHTTPRequestHandler):
                 }
 
             t = threading.Thread(target=run_clone, args=(job_id, url, name, opts), daemon=True)
-            with jobs_lock:
-                jobs[job_id]["thread"] = t
+            with jobs_lock: jobs[job_id]["thread"] = t
             t.start()
-
             self.send_json({"id": job_id, "name": name, "status": "queued", "path": str(SAVE_DIR / name)})
             return
 
@@ -422,37 +576,31 @@ class Handler(SimpleHTTPRequestHandler):
         qs = parse_qs(parsed.query)
 
         if path.startswith("/cancel/"):
-            job_id = path.split("/")[-1]
+            jid = path.split("/")[-1]
             with jobs_lock:
-                if job_id in jobs and jobs[job_id].get("process"):
-                    jobs[job_id]["process"].terminate()
-                    jobs[job_id]["status"] = "cancelled"
-            self.send_json({"ok": True})
-            return
+                if jid in jobs and jobs[jid].get("process"):
+                    jobs[jid]["process"].terminate(); jobs[jid]["status"] = "cancelled"
+            self.send_json({"ok": True}); return
 
         if path == "/cancel-all":
             with jobs_lock:
                 for j in jobs.values():
                     if j.get("process") and j["status"] == "running":
-                        j["process"].terminate()
-                        j["status"] = "cancelled"
-            self.send_json({"ok": True})
-            return
+                        j["process"].terminate(); j["status"] = "cancelled"
+            self.send_json({"ok": True}); return
 
         if path == "/delete":
-            target = Path(unquote(qs.get("path", [""])[0]))
-            if target.exists():
-                if target.is_dir(): shutil.rmtree(target)
-                else: target.unlink()
-            self.send_json({"ok": True})
-            return
+            t = Path(unquote(qs.get("path", [""])[0]))
+            if t.exists():
+                if t.is_dir(): shutil.rmtree(t)
+                else: t.unlink()
+            self.send_json({"ok": True}); return
 
         if path == "/delete-all":
             for p in SAVE_DIR.iterdir():
                 if p.is_dir(): shutil.rmtree(p)
                 else: p.unlink()
-            self.send_json({"ok": True})
-            return
+            self.send_json({"ok": True}); return
 
         self.send_json({"error": "Not found"}, 404)
 
@@ -466,27 +614,26 @@ class Handler(SimpleHTTPRequestHandler):
 
 def main():
     socketserver.TCPServer.allow_reuse_address = True
-    server = HTTPServer(("0.0.0.0", PORT), Handler)
-    req_lib = "requests" if HAS_REQUESTS else "curl"
+    lib = "full (requests+bs4)" if HAS_FULL else "basic (curl only)"
     print(f"""
   ╔══════════════════════════════════════════╗
-  ║       CLONE MACHINE SERVER v2.0          ║
+  ║      CLONE MACHINE SERVER v3.0           ║
   ║                                          ║
   ║  Open:  http://localhost:{PORT}            ║
   ║  Clones: {SAVE_DIR}
-  ║  Source fetcher: {req_lib}
+  ║  Mode:  {lib}
   ║                                          ║
   ║  Ctrl+C to stop                          ║
   ╚══════════════════════════════════════════╝
     """)
+    server = HTTPServer(("0.0.0.0", PORT), Handler)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         print("\nShutting down...")
         with jobs_lock:
             for j in jobs.values():
-                if j.get("process"):
-                    j["process"].terminate()
+                if j.get("process"): j["process"].terminate()
         server.shutdown()
 
 
