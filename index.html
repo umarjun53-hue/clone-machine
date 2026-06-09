@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Site Cloner — Offline Learning Tool</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0a0f;--surface:#12121a;--border:#1e1e2e;
+  --accent:#7c3aed;--accent2:#a855f7;--green:#22c55e;--red:#ef4444;
+  --text:#e2e8f0;--muted:#64748b;--yellow:#eab308;
+}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh}
+
+/* HEADER */
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:16px 24px;display:flex;align-items:center;justify-content:space-between}
+header h1{font-size:1.4rem;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+header .stats{display:flex;gap:20px;font-size:0.85rem;color:var(--muted)}
+header .stats span{color:var(--text);font-weight:600}
+
+/* LAYOUT */
+.container{max-width:1400px;margin:0 auto;padding:24px}
+.grid{display:grid;grid-template-columns:380px 1fr;gap:24px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+
+/* CARDS */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px}
+.card h2{font-size:1.1rem;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+
+/* FORM */
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-size:0.8rem;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px}
+.form-group input,.form-group select,.form-group textarea{
+  width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);
+ ;border-radius:8px;color:var(--text);font-size:0.9rem;outline:none;transition:border 0.2s;
+}
+.form-group input:focus,.form-group select:focus{border-color:var(--accent)}
+.form-group textarea{resize:vertical;min-height:80px;font-family:monospace;font-size:0.8rem}
+
+/* BTN */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border:none;border-radius:8px;
+  font-size:0.9rem;font-weight:600;cursor:pointer;transition:all 0.2s}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+.btn-primary:hover{opacity:0.9;transform:translateY(-1px)}
+.btn-secondary{background:var(--bg);color:var(--text);border:1px solid var(--border)}
+.btn-secondary:hover{border-color:var(--accent)}
+.btn-danger{background:var(--red);color:#fff}
+.btn-sm{padding:6px 12px;font-size:0.8rem}
+.btn:disabled{opacity:0.5;cursor:not-allowed}
+
+/* TOOLBAR */
+.toolbar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center}
+.toolbar input{flex:1;min-width:200px;padding:8px 12px;background:var(--bg);border:1px solid var(--border);
+  border-radius:8px;color:var(--text);font-size:0.85rem;outline:none}
+
+/* JOB LIST */
+.jobs-list{display:flex;flex-direction:column;gap:8px;max-height:500px;overflow-y:auto}
+.job-item{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:14px;
+  display:flex;align-items:center;justify-content:space-between;transition:border 0.2s}
+.job-item:hover{border-color:var(--accent)}
+.job-info{flex:1;min-width:0}
+.job-url{font-size:0.9rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.job-meta{display:flex;gap:12px;margin-top:4px;font-size:0.75rem;color:var(--muted)}
+.job-status{padding:4px 10px;border-radius:20px;font-size:0.75rem;font-weight:600}
+.status-queued{background:#1e1e3a;color:var(--accent2)}
+.status-running{background:#1a2e1a;color:var(--green)}
+.status-done{background:#0a2e1a;color:var(--green)}
+.status-error{background:#2e0a0a;color:var(--red)}
+
+/* PROGRESS BAR */
+.progress{height:3px;background:var(--border);border-radius:3px;margin-top:8px;overflow:hidden}
+.progress-bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--green));border-radius:3px;transition:width 0.3s;width:0%}
+
+/* FILE MANAGER */
+.file-tree{display:flex;flex-direction:column;gap:4px;max-height:400px;overflow-y:auto}
+.file-item{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);
+  border-radius:6px;cursor:pointer;transition:background 0.2s;font-size:0.85rem}
+.file-item:hover{background:var(--border)}
+.file-item .icon{font-size:1.1rem}
+.file-item .size{color:var(--muted);margin-left:auto;font-size:0.75rem}
+.folder-item{font-weight:600;color:var(--accent2)}
+
+/* LOG */
+.log{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;
+  font-family:monospace;font-size:0.75rem;max-height:200px;overflow-y:auto;color:var(--muted)}
+.log .timestamp{color:var(--accent2)}
+.log .error{color:var(--red)}
+.log .success{color:var(--green)}
+
+/* TABS */
+.tabs{display:flex;gap:4px;margin-bottom:16px}
+.tab{padding:8px 16px;background:var(--bg);border:1px solid var(--border);border-radius:8px;
+  cursor:pointer;font-size:0.85rem;color:var(--muted);transition:all 0.2s}
+.tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.7);display:none;
+  align-items:center;justify-content:center;z-index:100}
+.modal-overlay.show{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;
+  padding:32px;max-width:600px;width:90%;max-height:80vh;overflow-y:auto}
+.modal h2{margin-bottom:16px}
+.modal-actions{display:flex;gap:8px;margin-top:24px;justify-content:flex-end}
+
+/* OPTIONS GRID */
+.options-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.option{display:flex;align-items:center;gap:8px;padding:10px;background:var(--bg);
+  border-radius:8px;cursor:pointer;font-size:0.85rem}
+.option input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚡ Site Cloner</h1>
+  <div class="stats">
+    Jobs: <span id="stat-jobs">0</span> &nbsp;|&nbsp;
+    Done: <span id="stat-done">0</span> &nbsp;|&nbsp;
+    Size: <span id="stat-size">0 MB</span> &nbsp;|&nbsp;
+    Server: <span id="stat-server" style="color:var(--red)">● Offline</span>
+  </div>
+</header>
+
+<div class="container">
+<div class="grid">
+
+  <!-- LEFT PANEL -->
+  <div>
+    <!-- CLONE FORM -->
+    <div class="card" style="margin-bottom:24px">
+      <h2>🔗 Clone Website</h2>
+      <div class="form-group">
+        <label>Target URL</label>
+        <input type="url" id="targetUrl" placeholder="https://example.com" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label>Save As (folder name)</label>
+        <input type="text" id="saveName" placeholder="example_com" autocomplete="off">
+      </div>
+
+      <div class="options-grid" style="margin-bottom:16px">
+        <label class="option"><input type="checkbox" id="opt-css" checked> CSS</label>
+        <label class="option"><input type="checkbox" id="opt-js" checked> JavaScript</label>
+        <label class="option"><input type="checkbox" id="opt-img" checked> Images</label>
+        <label class="option"><input type="checkbox" id="opt-fonts" checked> Fonts</label>
+        <label class="option"><input type="checkbox" id="opt-videos"> Videos</label>
+        <label class="option"><input type="checkbox" id="opt-docs"> PDFs/Docs</label>
+      </div>
+
+      <div class="form-group">
+        <label>Depth (how deep to crawl)</label>
+        <select id="opt-depth">
+          <option value="1">1 — Single page only</option>
+          <option value="3" selected>3 — Shallow</option>
+          <option value="5">5 — Medium</option>
+          <option value="10">10 — Deep</option>
+          <option value="0">0 — Unlimited (whole site)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Concurrent Downloads</label>
+        <select id="opt-concurrent">
+          <option value="1">1 (gentle)</option>
+          <option value="3" selected>3 (normal)</option>
+          <option value="5">5 (fast)</option>
+          <option value="10">10 (aggressive)</option>
+        </select>
+      </div>
+
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-primary" onclick="startClone()" id="btnClone">
+          ▶ Start Clone
+        </button>
+        <button class="btn btn-secondary" onclick="clearForm()">Clear</button>
+      </div>
+    </div>
+
+    <!-- URL LIST BATCH -->
+    <div class="card">
+      <h2>📋 Batch Clone (multiple URLs)</h2>
+      <div class="form-group">
+        <label>URLs (one per line)</label>
+        <textarea id="batchUrls" placeholder="https://site1.com&#10;https://site2.com&#10;https://site3.com"></textarea>
+      </div>
+      <button class="btn btn-secondary" onclick="startBatch()" id="btnBatch">
+        📥 Start Batch
+      </button>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div>
+    <div class="card" style="margin-bottom:24px">
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('jobs')" id="tab-jobs">Active Jobs</div>
+        <div class="tab" onclick="switchTab('files')" id="tab-files">Saved Files</div>
+        <div class="tab" onclick="switchTab('log')" id="tab-log">Log</div>
+      </div>
+
+      <!-- JOBS TAB -->
+      <div id="panel-jobs">
+        <div class="toolbar">
+          <input type="text" placeholder="Filter jobs..." id="jobFilter" oninput="renderJobs()">
+          <button class="btn btn-sm btn-secondary" onclick="clearDone()">Clear Done</button>
+          <button class="btn btn-sm btn-danger" onclick="cancelAll()">Cancel All</button>
+        </div>
+        <div class="jobs-list" id="jobsList">
+          <div style="color:var(--muted);text-align:center;padding:40px">No jobs yet. Enter a URL to start cloning.</div>
+        </div>
+      </div>
+
+      <!-- FILES TAB -->
+      <div id="panel-files" style="display:none">
+        <div class="toolbar">
+          <input type="text" placeholder="Search files..." id="fileFilter" oninput="renderFiles()">
+          <button class="btn btn-sm btn-secondary" onclick="refreshFiles()">Refresh</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteSelected()">Delete Selected</button>
+        </div>
+        <div class="file-tree" id="fileTree">
+          <div style="color:var(--muted);text-align:center;padding:40px">Connect to server to browse files.</div>
+        </div>
+      </div>
+
+      <!-- LOG TAB -->
+      <div id="panel-log" style="display:none">
+        <div class="log" id="logPanel">Waiting for server connection...</div>
+      </div>
+    </div>
+
+    <!-- QUICK PREVIEW -->
+    <div class="card">
+      <h2>👁 Preview</h2>
+      <div id="preview" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;
+        padding:40px;text-align:center;color:var(--muted);min-height:200px">
+        Select a saved site to preview it here
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h2 id="modal-title">Confirm</h2>
+    <p id="modal-body"></p>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="modal-confirm">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:5555';
+let jobs = [];
+let files = [];
+let logs = [];
+let activeTab = 'jobs';
+
+// ── SERVER STATUS ─────────────────────────────────────────────────────────
+async function checkServer() {
+  try {
+    const r = await fetch(`${API}/health`, { signal: AbortSignal.timeout(2000) });
+    if (r.ok) {
+      document.getElementById('stat-server').innerHTML = '● <span style="color:var(--green)">Online</span>';
+      return true;
+    }
+  } catch(e) {}
+  document.getElementById('stat-server').innerHTML = '<span style="color:var(--red)">● Offline — Start server: python3 server.py</span>';
+  return false;
+}
+
+// ── CLONE ──────────────────────────────────────────────────────────────────
+async function startClone() {
+  const url = document.getElementById('targetUrl').value.trim();
+  if (!url) { addLog('Error: No URL provided', 'error'); return; }
+
+  const name = document.getElementById('saveName').value.trim() || url.replace(/[^a-z0-9]/gi, '_').substring(0, 40);
+  const opts = {
+    url: url,
+    name: name,
+    css: document.getElementById('opt-css').checked,
+    js: document.getElementById('opt-js').checked,
+    images: document.getElementById('opt-img').checked,
+    fonts: document.getElementById('opt-fonts').checked,
+    videos: document.getElementById('opt-videos').checked,
+    docs: document.getElementById('opt-docs').checked,
+    depth: parseInt(document.getElementById('opt-depth').value),
+    concurrent: parseInt(document.getElementById('opt-concurrent').value),
+  };
+
+  try {
+    const r = await fetch(`${API}/clone`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(opts),
+    });
+    const data = await r.json();
+    if (data.id) {
+      addLog(`Started cloning: ${url} → ${name}/`, 'success');
+      document.getElementById('targetUrl').value = '';
+      document.getElementById('saveName').value = '';
+    } else {
+      addLog(`Error: ${data.error}`, 'error');
+    }
+  } catch(e) {
+    addLog('Server unreachable. Start: python3 server.py', 'error');
+  }
+}
+
+async function startBatch() {
+  const textarea = document.getElementById('batchUrls');
+  const urls = textarea.value.split('\n').map(u => u.trim()).filter(u => u);
+  if (!urls.length) { addLog('No URLs provided', 'error'); return; }
+
+  for (const url of urls) {
+    document.getElementById('targetUrl').value = url;
+    await startClone();
+    await new Promise(r => setTimeout(r, 500));
+  }
+  textarea.value = '';
+}
+
+// ── JOBS ────────────────────────────────────────────────────────────────────
+async function fetchJobs() {
+  try {
+    const r = await fetch(`${API}/jobs`);
+    jobs = await r.json();
+    renderJobs();
+    updateStats();
+  } catch(e) {}
+}
+
+function renderJobs() {
+  const filter = document.getElementById('jobFilter').value.toLowerCase();
+  const list = document.getElementById('jobsList');
+  const filtered = jobs.filter(j => j.url.toLowerCase().includes(filter) || j.name.toLowerCase().includes(filter));
+
+  if (!filtered.length) {
+    list.innerHTML = '<div style="color:var(--muted);text-align:center;padding:40px">No jobs yet.</div>';
+    return;
+  }
+
+  list.innerHTML = filtered.map(j => `
+    <div class="job-item">
+      <div class="job-info">
+        <div class="job-url" title="${j.url}">${j.url}</div>
+        <div class="job-meta">
+          📁 ${j.name} &nbsp;|&nbsp; ${j.files || 0} files &nbsp;|&nbsp; ${formatSize(j.size || 0)}
+          ${j.speed ? `&nbsp;|&nbsp; ⚡ ${j.speed}` : ''}
+        </div>
+        <div class="progress"><div class="progress-bar" style="width:${j.progress || 0}%"></div></div>
+      </div>
+      <span class="job-status status-${j.status}">${j.status}</span>
+      ${j.status === 'running' ? `<button class="btn btn-sm btn-danger" onclick="cancelJob('${j.id}')" style="margin-left:8px">✕</button>` : ''}
+    </div>
+  `).join('');
+}
+
+async function cancelJob(id) {
+  await fetch(`${API}/cancel/${id}`, {method:'DELETE'});
+  addLog(`Cancelled job ${id}`, '');
+  fetchJobs();
+}
+
+async function cancelAll() {
+  await fetch(`${API}/cancel-all`, {method:'DELETE'});
+  addLog('All jobs cancelled', '');
+  fetchJobs();
+}
+
+function clearDone() {
+  jobs = jobs.filter(j => j.status !== 'done');
+  renderJobs();
+  updateStats();
+}
+
+// ── FILES ───────────────────────────────────────────────────────────────────
+async function fetchFiles() {
+  try {
+    const r = await fetch(`${API}/files`);
+    files = await r.json();
+    renderFiles();
+    updateStats();
+  } catch(e) {}
+}
+
+function renderFiles() {
+  const filter = document.getElementById('fileFilter').value.toLowerCase();
+  const tree = document.getElementById('fileTree');
+
+  const filtered = files.filter(f => f.name.toLowerCase().includes(filter));
+  if (!filtered.length) {
+    tree.innerHTML = '<div style="color:var(--muted);text-align:center;padding:40px">No saved sites yet.</div>';
+    return;
+  }
+
+  tree.innerHTML = filtered.map(f => `
+    <div class="file-item ${f.isDir ? 'folder-item' : ''}" onclick="${f.isDir ? `openFolder('${f.path}')` : `openFile('${f.path}')`}">
+      <span class="icon">${f.isDir ? '📁' : getFileIcon(f.name)}</span>
+      <span>${f.name}</span>
+      <span class="size">${f.isDir ? `${f.count || 0} items` : formatSize(f.size)}</span>
+      <button class="btn btn-sm btn-danger" onclick="event.stopPropagation(); deleteFile('${f.path}')" style="margin-left:auto">🗑</button>
+    </div>
+  `).join('');
+}
+
+function getFileIcon(name) {
+  const ext = name.split('.').pop().toLowerCase();
+  const icons = {html:'🟩',css:'🔵',js:'🟨',json:'📋',png:'🟪',jpg:'🟪',svg:'🎨',pdf:'📕',mp4:'🎬'};
+  return icons[ext] || '📄';
+}
+
+async function openFolder(path) {
+  try {
+    const r = await fetch(`${API}/browse?path=${encodeURIComponent(path)}`);
+    const data = await r.json();
+    document.getElementById('preview').innerHTML = data.html || 'Cannot preview.';
+  } catch(e) {
+    document.getElementById('preview').innerHTML = `Error loading preview. Open file locally: <code>${path}</code>`;
+  }
+}
+
+function openFile(path) {
+  document.getElementById('preview').innerHTML = `File: <code>${path}</code><br><br>
+    <a href="${API}/download?path=${encodeURIComponent(path)}" class="btn btn-secondary" target="_blank">Download</a>`;
+}
+
+async function deleteFile(path) {
+  showModal('Delete', `Delete ${path}?<br><br><strong>This cannot be undone.</strong>`, async () => {
+    await fetch(`${API}/delete?path=${encodeURIComponent(path)}`, {method:'DELETE'});
+    addLog(`Deleted: ${path}`, '');
+    closeModal();
+    fetchFiles();
+  });
+}
+
+function deleteSelected() {
+  // Simplified — delete all visible in filter
+  showModal('Delete All', 'Delete all saved clones? This cannot be undone.', async () => {
+    await fetch(`${API}/delete-all`, {method:'DELETE'});
+    addLog('All files deleted', '');
+    closeModal();
+    fetchFiles();
+  });
+}
+
+function refreshFiles() { fetchFiles(); }
+
+// ── LOGS ────────────────────────────────────────────────────────────────────
+function addLog(msg, type = '') {
+  const time = new Date().toLocaleTimeString();
+  logs.push({time, msg, type});
+  if (logs.length > 200) logs.shift();
+  renderLogs();
+}
+
+function renderLogs() {
+  const panel = document.getElementById('logPanel');
+  panel.innerHTML = logs.slice(-80).map(l =>
+    `<div class="${l.type}"><span class="timestamp">[${l.time}]</span> ${l.msg}</div>`
+  ).join('');
+  panel.scrollTop = panel.scrollHeight;
+}
+
+// ── TABS ────────────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  activeTab = tab;
+  ['jobs','files','log'].forEach(t => {
+    document.getElementById(`tab-${t}`).classList.toggle('active', t === tab);
+    document.getElementById(`panel-${t}`).style.display = t === tab ? '' : 'none';
+  });
+}
+
+// ── MODAL ───────────────────────────────────────────────────────────────────
+function showModal(title, body, onConfirm) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').innerHTML = body;
+  document.getElementById('modal').classList.add('show');
+  document.getElementById('modal-confirm').onclick = onConfirm;
+}
+function closeModal() { document.getElementById('modal').classList.remove('show'); }
+
+// ── HELPERS ─────────────────────────────────────────────────────────────────
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1048576) return (bytes/1024).toFixed(1) + ' KB';
+  return (bytes/1048576).toFixed(1) + ' MB';
+}
+
+function updateStats() {
+  document.getElementById('stat-jobs').textContent = jobs.length;
+  document.getElementById('stat-done').textContent = jobs.filter(j => j.status === 'done').length;
+  const totalSize = files.reduce((s,f) => s + (f.size||0), 0);
+  document.getElementById('stat-size').textContent = formatSize(totalSize);
+}
+
+function clearForm() {
+  document.getElementById('targetUrl').value = '';
+  document.getElementById('saveName').value = '';
+}
+
+// ── INTERVAL ────────────────────────────────────────────────────────────────
+setInterval(() => { checkServer(); fetchJobs(); fetchFiles(); }, 2000);
+checkServer(); fetchJobs(); fetchFiles();
+addLog('Site Cloner loaded. Start the backend: python3 server.py', '');
+</script>
+</body>
+</html>
