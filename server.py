@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import threading
 from http.server import HTTPServer, SimpleHTTPRequestHandler
+import socketserver
 from urllib.parse import urlparse, parse_qs, unquote
 from pathlib import Path
 
@@ -369,6 +370,9 @@ class Handler(SimpleHTTPRequestHandler):
 
 # ── MAIN ────────────────────────────────────────────────────────────────────
 def main():
+    socketserver.TCPServer.allow_reuse_address = True
+    # Allow port reuse
+    socketserver.TCPServer.allow_reuse_address = True
     server = HTTPServer(("0.0.0.0", PORT), Handler)
     print(f"""
   ╔══════════════════════════════════════════╗
