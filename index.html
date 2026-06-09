@@ -2,409 +2,169 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Site Cloner — Offline Learning Tool</title>
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Clone Machine</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-:root{--bg:#0a0a0f;--surface:#12121a;--border:#1e1e2e;--accent:#7c3aed;--accent2:#a855f7;--green:#22c55e;--red:#ef4444;--text:#e2e8f0;--muted:#64748b;--yellow:#eab308}
-body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh}
-header{background:var(--surface);border-bottom:1px solid var(--border);padding:16px 24px;display:flex;align-items:center;justify-content:space-between}
-header h1{font-size:1.4rem;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-.stats{display:flex;gap:20px;font-size:0.85rem;color:var(--muted)}
-.stats span{color:var(--text);font-weight:600}
-.container{max-width:1400px;margin:0 auto;padding:24px}
-.grid{display:grid;grid-template-columns:380px 1fr;gap:24px}
-@media(max-width:900px){.grid{grid-template-columns:1fr}}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px}
+:root{--bg:#0a0a0f;--s:#12121a;--b:#1e1e2e;--a:#7c3aed;--a2:#a855f7;--g:#22c55e;--r:#ef4444;--t:#e2e8f0;--m:#64748b}
+body{background:var(--bg);color:var(--t);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh}
+header{background:var(--s);border-bottom:1px solid var(--b);padding:16px 24px;display:flex;align-items:center;justify-content:space-between}
+h1{font-size:1.4rem;background:linear-gradient(135deg,var(--a),var(--a2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.st{display:flex;gap:20px;font-size:.85rem;color:var(--m)}.st span{color:var(--t);font-weight:600}
+.c{max-width:1400px;margin:0 auto;padding:24px}
+.g{display:grid;grid-template-columns:380px 1fr;gap:24px}
+@media(max-width:900px){.g{grid-template-columns:1px}}
+.card{background:var(--s);border:1px solid var(--b);border-radius:12px;padding:24px;margin-bottom:24px}
 .card h2{font-size:1.1rem;margin-bottom:16px}
-.form-group{margin-bottom:16px}
-.form-group label{display:block;font-size:0.8rem;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px}
-.form-group input,.form-group select,.form-group textarea{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:0.9rem;outline:none;transition:border 0.2s}
-.form-group input:focus,.form-group select:focus{border-color:var(--accent)}
-.form-group textarea{resize:vertical;min-height:80px;font-family:monospace;font-size:0.8rem}
-input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
-.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border:none;border-radius:8px;font-size:0.9rem;font-weight:600;cursor:pointer;transition:all 0.2s}
-.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
-.btn-primary:hover{opacity:0.9;transform:translateY(-1px)}
-.btn-secondary{background:var(--bg);color:var(--text);border:1px solid var(--border)}
-.btn-secondary:hover{border-color:var(--accent)}
-.btn-danger{background:var(--red);color:#fff}
-.btn-sm{padding:6px 12px;font-size:0.8rem}
-.btn:disabled{opacity:0.5;cursor:not-allowed}
-.btn-copy{background:var(--bg);border:1px solid var(--border);color:var(--muted);padding:4px 10px;font-size:0.75rem;border-radius:6px;cursor:pointer}
-.btn-copy:hover{border-color:var(--green);color:var(--green)}
-.toolbar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center}
-.toolbar input{flex:1;min-width:200px;padding:8px 12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:0.85rem;outline:none}
-.jobs-list{display:flex;flex-direction:column;gap:8px;max-height:500px;overflow-y:auto}
-.job-item{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:14px;display:flex;align-items:center;justify-content:space-between;transition:border 0.2s}
-.job-item:hover{border-color:var(--accent)}
-.job-info{flex:1;min-width:0}
-.job-url{font-size:0.9rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.job-meta{display:flex;gap:12px;margin-top:4px;font-size:0.75rem;color:var(--muted);flex-wrap:wrap}
-.job-path{font-size:0.7rem;color:var(--accent2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:monospace}
-.job-status{padding:4px 10px;border-radius:20px;font-size:0.75rem;font-weight:600}
-.status-queued{background:#1e1e3a;color:var(--accent2)}
-.status-running{background:#1a2e1a;color:var(--green)}
-.status-done{background:#0a2e1a;color:var(--green)}
-.status-error{background:#2e0a0a;color:var(--red)}
-.status-cancelled{background:#2e2e0a;color:var(--yellow)}
-.progress{height:3px;background:var(--border);border-radius:3px;margin-top:8px;overflow:hidden}
-.progress-bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--green));border-radius:3px;transition:width 0.3s;width:0%}
-.file-tree{display:flex;flex-direction:column;gap:4px;max-height:400px;overflow-y:auto}
-.file-row{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);border-radius:6px;transition:background 0.2s;font-size:0.85rem}
-.file-row:hover{background:var(--border)}
-.file-row .icon{font-size:1.1rem;flex-shrink:0}
-.file-row .name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-.file-row .size{color:var(--muted);font-size:0.75rem;flex-shrink:0}
-.file-row.folder .name{font-weight:600;color:var(--accent2)}
-.log{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;font-family:monospace;font-size:0.75rem;max-height:200px;overflow-y:auto;color:var(--muted)}
-.log .ts{color:var(--accent2)}.log .err{color:var(--red)}.log .ok{color:var(--green)}
-.tabs{display:flex;gap:4px;margin-bottom:16px}
-.tab{padding:8px 16px;background:var(--bg);border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:0.85rem;color:var(--muted);transition:all 0.2s}
-.tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
-.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.7);display:none;align-items:center;justify-content:center;z-index:100}
-.modal-overlay.show{display:flex}
-.modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:32px;max-width:600px;width:90%;max-height:80vh;overflow-y:auto}
-.modal h2{margin-bottom:16px}
-.modal-actions{display:flex;gap:8px;margin-top:24px;justify-content:flex-end}
-.options-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
-.option{display:flex;align-items:center;gap:8px;padding:10px;background:var(--bg);border-radius:8px;cursor:pointer;font-size:0.85rem}
-.notify{position:fixed;top:20px;right:20px;padding:12px 20px;border-radius:8px;font-size:0.85rem;z-index:200;transition:opacity 0.3s}
-.notify.show{opacity:1}
-.notify.ok{background:#0a2e1a;border:1px solid var(--green);color:var(--green)}
-.notify.err{background:#2e0a0a;border:1px solid var(--red);color:var(--red)}
-::-webkit-scrollbar{width:6px}
-::-webkit-scrollbar-track{background:var(--bg)}
-::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.fg{margin-bottom:16px}
+.fg label{display:block;font-size:.75rem;color:var(--m);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px}
+.fg input,.fg select,.fg textarea{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--b);border-radius:8px;color:var(--t);font-size:.9rem;outline:none}
+.fg input:focus,.fg select:focus{border-color:var(--a)}
+.fg textarea{resize:vertical;min-height:70px;font-family:monospace;font-size:.8rem}
+.chk{accent-color:var(--a);width:15px;height:15px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border:none;border-radius:8px;font-size:.9rem;font-weight:600;cursor:pointer;transition:all .2s}
+.bp{background:linear-gradient(135deg,var(--a),var(--a2));color:#fff}.bp:hover{opacity:.9}
+.bs{background:var(--bg);color:var(--t);border:1px solid var(--b)}.bs:hover{border-color:var(--a)}
+.bd{background:var(--r);color:#fff}
+.btn-sm{padding:6px 12px;font-size:.8rem}
+:disabled{opacity:.5;cursor:not-allowed}
+.tb{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center}
+.tb input{flex:1;min-width:180px;padding:8px 12px;background:var(--bg);border:1px solid var(--b);border-radius:8px;color:var(--t);font-size:.85rem}
+.jl{display:flex;flex-direction:column;gap:8px;max-height:500px;overflow-y:auto}
+.ji{background:var(--bg);border:1px solid var(--b);border-radius:8px;padding:14px;display:flex;align-items:center;justify-content:space-between}
+.ji:hover{border-color:var(--a)}
+.jf{flex:1;min-width:0}
+.ju{font-size:.9rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jm{display:flex;gap:12px;margin-top:4px;font-size:.75rem;color:var(--m);flex-wrap:wrap}
+.jp{font-size:.7rem;color:var(--a2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:monospace;cursor:pointer}
+.jp:hover{text-decoration:underline}
+.js{padding:4px 10px;border-radius:20px;font-size:.75rem;font-weight:600}
+.sq{background:#1e1e3a;color:var(--a2)}.sr{background:#1a2e1a;color:var(--g)}.sd{background:#0a2e1a;color:var(--g)}.se{background:#2e0a0a;color:var(--r)}
+.pg{height:3px;background:var(--b);border-radius:3px;margin-top:8px;overflow:hidden}
+.pb{height:100%;background:linear-gradient(90deg,var(--a),var(--g));border-radius:3px;transition:width .3s;width:0%}
+.ft{display:flex;flex-direction:column;gap:4px;max-height:400px;overflow-y:auto}
+.fr{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);border-radius:6px;font-size:.85rem}
+.fr:hover{background:var(--b)}
+.fr .i{font-size:1.1rem;flex-shrink:0}
+.fr .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.fr .sz{color:var(--m);font-size:.75rem;flex-shrink:0}
+.fr.dir .n{font-weight:600;color:var(--a2)}
+.lg{background:var(--bg);border:1px solid var(--b);border-radius:8px;padding:12px;font-family:monospace;font-size:.75rem;max-height:200px;overflow-y:auto;color:var(--m)}
+.tab{display:flex;gap:4px;margin-bottom:16px}
+.t{padding:8px 16px;background:var(--bg);border:1px solid var(--b);border-radius:8px;cursor:pointer;font-size:.85rem;color:var(--m)}
+.t.ac{background:var(--a);color:#fff;border-color:var(--a)}
+.mo{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:100}
+.mo.sh{display:flex}
+.md{background:var(--s);border:1px solid var(--b);border-radius:16px;padding:32px;max-width:600px;width:90%;max-height:80vh;overflow-y:auto}
+.md h2{margin-bottom:16px}
+.ma{display:flex;gap:8px;margin-top:24px;justify-content:flex-end}
+.nt{position:fixed;top:20px;right:20px;padding:12px 20px;border-radius:8px;font-size:.85rem;z-index:200;opacity:0;transition:opacity .3s}
+.nt.sw{opacity:1}.nt.ok{background:#0a2e1a;border:1px solid var(--g);color:var(--g)}.nt.er{background:#2e0a0a;border:1px solid var(--r);color:var(--r)}
+.og{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.op{display:flex;align-items:center;gap:8px;padding:8px;background:var(--bg);border-radius:6px;font-size:.85rem;cursor:pointer}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:var(--bg)}::-webkit-scrollbar-thumb{background:var(--b);border-radius:3px}
 </style>
 </head>
 <body>
-
 <header>
-  <h1>⚡ Site Cloner</h1>
-  <div class="stats">
-    <div>Jobs: <span id="stat-jobs">0</span></div>
-    <div>Done: <span id="stat-done">0</span></div>
-    <div>Size: <span id="stat-size">0 MB</span></div>
-    <div>Server: <span id="stat-server" style="color:var(--red)">● Offline</span></div>
+  <h1>⚡ Clone Machine</h1>
+  <div class="st">
+    <div>Jobs: <span id="sj">0</span></div>
+    <div>Done: <span id="sd">0</span></div>
+    <div>Size: <span id="ss">0 MB</span></div>
+    <div>Server: <span id="sv" style="color:var(--r)">● Offline</span></div>
   </div>
 </header>
-
-<div class="notify" id="notify" style="opacity:0"></div>
-
-<div class="container"><div class="grid">
-
-  <!-- LEFT -->
+<div class="nt" id="nt"></div>
+<div class="c"><div class="g">
   <div>
-    <div class="card" style="margin-bottom:24px">
+    <div class="card">
       <h2>🔗 Clone Website</h2>
-      <div class="form-group">
-        <label>Target URL</label>
-        <input type="url" id="targetUrl" placeholder="https://example.com">
+      <div class="fg"><label>Target URL</label><input type="url" id="url" placeholder="https://example.com"></div>
+      <div class="fg"><label>Save As</label><input type="text" id="nm" placeholder="example_com"></div>
+      <div class="og">
+        <label class="op"><input type="checkbox" class="chk" id="o_html" checked> HTML</label>
+        <label class="op"><input type="checkbox" class="chk" id="o_css" checked> CSS</label>
+        <label class="op"><input type="checkbox" class="chk" id="o_js" checked> JavaScript</label>
+        <label class="op"><input type="checkbox" class="chk" id="o_img" checked> Images</label>
+        <label class="op"><input type="checkbox" class="chk" id="o_fonts" checked> Fonts</label>
+        <label class="op"><input type="checkbox" class="chk" id="o_py" checked> Python</label>
+        <label class="op"><input type="checkbox" class="chk" id="o_docs" checked> Docs/JSON/XML</label>
+        <label class="op"><input type="checkbox" class="chk" id="o_vid"> Videos</label>
+        <label class="op"><input type="checkbox" class="chk" id="o_php"> PHP</label>
+        <label class="op"><input type="checkbox" class="chk" id="o_other"> Archives/Other</label>
       </div>
-      <div class="form-group">
-        <label>Save As (folder name)</label>
-        <input type="text" id="saveName" placeholder="example_com">
-      </div>
-      <div class="options-grid">
-        <label class="option"><input type="checkbox" id="opt-css" checked> CSS</label>
-        <label class="option"><input type="checkbox" id="opt-js" checked> JavaScript</label>
-        <label class="option"><input type="checkbox" id="opt-img" checked> Images</label>
-        <label class="option"><input type="checkbox" id="opt-fonts" checked> Fonts</label>
-        <label class="option"><input type="checkbox" id="opt-videos"> Videos</label>
-        <label class="option"><input type="checkbox" id="opt-python" checked> Python (.py)</label>
-      </div>
-      <div class="form-group">
-        <label>Depth</label>
-        <select id="opt-depth">
-          <option value="1">1 — Single page</option>
-          <option value="3" selected>3 — Shallow</option>
-          <option value="5">5 — Medium</option>
-          <option value="10">10 — Deep</option>
-          <option value="0">0 — Unlimited</option>
-        </select>
+      <div class="fg"><label>Depth</label>
+        <select id="dep"><option value="1">1 — Single page</option><option value="2">2</option><option value="3" selected>3 — Shallow</option><option value="5">5 — Medium</option><option value="10">10 — Deep</option><option value="0">0 — Unlimited</option></select>
       </div>
       <div style="display:flex;gap:8px">
-        <button class="btn btn-primary" id="btnClone">▶ Start Clone</button>
-        <button class="btn btn-secondary" id="btnClear">Clear</button>
+        <button class="btn bp" id="bgo">▶ Start Clone</button>
+        <button class="btn bs" id="bcl">Clear</button>
       </div>
     </div>
-
     <div class="card">
       <h2>📋 Batch Clone</h2>
-      <div class="form-group">
-        <label>URLs (one per line)</label>
-        <textarea id="batchUrls" placeholder="https://site1.com&#10;https://site2.com"></textarea>
-      </div>
-      <button class="btn btn-secondary" id="btnBatch">📥 Start Batch</button>
+      <div class="fg"><label>URLs (one per line)</label><textarea id="burls" placeholder="https://site1.com&#10;https://site2.com"></textarea></div>
+      <button class="btn bs" id="bbatch">📥 Start Batch</button>
     </div>
   </div>
-
-  <!-- RIGHT -->
   <div>
-    <div class="card" style="margin-bottom:24px">
-      <div class="tabs">
-        <div class="tab active" data-tab="jobs">Active Jobs</div>
-        <div class="tab" data-tab="files">Saved Files</div>
-        <div class="tab" data-tab="log">Log</div>
+    <div class="card">
+      <div class="tab"><div class="t ac" data-t="j">Active Jobs</div><div class="t" data-t="f">Saved Clones</div><div class="t" data-t="l">Log</div></div>
+      <div id="pj">
+        <div class="tb"><input type="text" placeholder="Filter..." id="jf"><button class="btn btn-sm bs" id="bclr">Clear Done</button><button class="btn btn-sm bd" id="bcan">Cancel All</button></div>
+        <div class="jl" id="jl"><div style="color:var(--m);text-align:center;padding:40px">No jobs yet.</div></div>
       </div>
-
-      <div id="panel-jobs">
-        <div class="toolbar">
-          <input type="text" placeholder="Filter..." id="jobFilter">
-          <button class="btn btn-sm btn-secondary" id="btnClearDone">Clear Done</button>
-          <button class="btn btn-sm btn-danger" id="btnCancelAll">Cancel All</button>
-        </div>
-        <div class="jobs-list" id="jobsList">
-          <div style="color:var(--muted);text-align:center;padding:40px">No jobs yet.</div>
-        </div>
+      <div id="pf" style="display:none">
+        <div class="tb"><input type="text" placeholder="Search..." id="ff"><button class="btn btn-sm bs" id="bref">Refresh</button><button class="btn btn-sm bd" id="bdel">Delete All</button></div>
+        <div class="ft" id="ft"><div style="color:var(--m);text-align:center;padding:40px">No saved clones.</div></div>
       </div>
-
-      <div id="panel-files" style="display:none">
-        <div class="toolbar">
-          <input type="text" placeholder="Search..." id="fileFilter">
-          <button class="btn btn-sm btn-secondary" id="btnRefresh">Refresh</button>
-          <button class="btn btn-sm btn-danger" id="btnDelAll">Delete All</button>
-        </div>
-        <div class="file-tree" id="fileTree">
-          <div style="color:var(--muted);text-align:center;padding:40px">No saved sites yet.</div>
-        </div>
-      </div>
-
-      <div id="panel-log" style="display:none">
-        <div class="log" id="logPanel">Waiting for server...</div>
-      </div>
+      <div id="pl" style="display:none"><div class="lg" id="lg">Waiting...</div></div>
     </div>
-
     <div class="card">
       <h2>👁 Preview & File Location</h2>
-      <div id="preview" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:20px;color:var(--muted);min-height:150px">
-        Clone a site to see preview and file path here.
-      </div>
+      <div id="pv" style="background:var(--bg);border:1px solid var(--b);border-radius:8px;padding:20px;color:var(--m);min-height:150px">Clone a site to see preview and file path here.</div>
     </div>
   </div>
-
 </div></div>
-
 <script>
-const API = 'http://localhost:5555';
-let jobs = [], files = [];
+const API='http://localhost:5555';
+let jobs=[],files=[];
 
-// ── NOTIFY ─────────────────────────────────────────────────────────────────
-function notify(msg, type) {
-  const n = document.getElementById('notify');
-  n.textContent = msg; n.className = 'notify show ' + type;
-  setTimeout(() => n.className = 'notify ' + type, 3000);
-}
+function nt(msg,ok){const n=document.getElementById('nt');n.textContent=msg;n.className='nt sw '+(ok?'ok':'er');setTimeout(()=>n.className='nt '+(ok?'ok':'er'),3000);}
+function fmt(b){return b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(1)+' MB'}
+function ec(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 
-// ── HELPERS ─────────────────────────────────────────────────────────────────
-function fmt(b) { return b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB'; }
-function gicon(n) { const e = n.split('.').pop().toLowerCase(); return { html: '🟩', css: '🔵', js: '🟨', py: '🐍', json: '📋', png: '🟪', jpg: '🟪', svg: '🎨', pdf: '📕', mp4: '🎬' }[e] || '📄'; }
+async function chk(){try{const r=await fetch(API+'/health',{signal:AbortSignal.timeout(2000)});if(r.ok){document.getElementById('sv').innerHTML='● <span style="color:var(--g)">Online</span>';return true}}catch(e){}document.getElementById('sv').innerHTML='<span style="color:var(--r)">● Offline</span>';return false}
 
-// ── SERVER ──────────────────────────────────────────────────────────────────
-async function checkServer() {
-  try {
-    const r = await fetch(API + '/health', { signal: AbortSignal.timeout(2000) });
-    if (r.ok) { document.getElementById('stat-server').innerHTML = '● <span style="color:var(--green)">Online</span>'; return true; }
-  } catch (e) { }
-  document.getElementById('stat-server').innerHTML = '<span style="color:var(--red)">● Offline</span>';
-  return false;
-}
+async function go(u){u=u||document.getElementById('url').value.trim();if(!u){nt('Enter URL','er');return}
+const o={url:u,name:document.getElementById('nm').value.trim(),html:document.getElementById('o_html').checked,css:document.getElementById('o_css').checked,js:document.getElementById('o_js').checked,images:document.getElementById('o_img').checked,fonts:document.getElementById('o_fonts').checked,python:document.getElementById('o_py').checked,docs:document.getElementById('o_docs').checked,videos:document.getElementById('o_vid').checked,php:document.getElementById('o_php').checked,other:document.getElementById('o_other').checked,depth:parseInt(document.getElementById('dep').value)}
+try{const r=await fetch(API+'/clone',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});const d=await r.json();if(d.id){nt('Started: '+d.name,'ok');document.getElementById('url').value='';document.getElementById('nm').value=''}else nt('Error: '+d.error,'er')}catch(e){nt('Server unreachable','er')}}
 
-// ── CLONE ──────────────────────────────────────────────────────────────────
-async function startClone(url) {
-  url = url || document.getElementById('targetUrl').value.trim();
-  if (!url) { notify('Enter a URL', 'err'); return; }
-  const name = document.getElementById('saveName').value.trim() || url.replace(/[^a-z0-9]/gi, '_').substring(0, 40);
-  const opts = {
-    url, name,
-    css: document.getElementById('opt-css').checked,
-    js: document.getElementById('opt-js').checked,
-    images: document.getElementById('opt-img').checked,
-    fonts: document.getElementById('opt-fonts').checked,
-    videos: document.getElementById('opt-videos').checked,
-    python: document.getElementById('opt-python').checked,
-    depth: parseInt(document.getElementById('opt-depth').value),
-  };
-  try {
-    const r = await fetch(API + '/clone', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(opts) });
-    const d = await r.json();
-    if (d.id) {
-      notify('Started: ' + name, 'ok');
-      document.getElementById('targetUrl').value = '';
-      document.getElementById('saveName').value = '';
-    } else notify('Error: ' + d.error, 'err');
-  } catch (e) { notify('Server unreachable', 'err'); }
-}
+async function batch(){const urls=document.getElementById('burls').value.split('\n').map(u=>u.trim()).filter(u=>u);if(!urls.length){nt('Enter URLs','er');return}for(const u of urls){await go(u);await new Promise(r=>setTimeout(r,300))}document.getElementById('burls').value='';nt('Batch: '+urls.length+' sites','ok')}
 
-async function startBatch() {
-  const urls = document.getElementById('batchUrls').value.split('\n').map(u => u.trim()).filter(u => u);
-  if (!urls.length) { notify('Enter URLs', 'err'); return; }
-  for (const url of urls) { await startClone(url); await new Promise(r => setTimeout(r, 500)); }
-  document.getElementById('batchUrls').value = '';
-  notify('Batch started: ' + urls.length + ' sites', 'ok');
-}
+async function fj(){try{const r=await fetch(API+'/jobs');jobs=await r.json();rj();uS()}catch(e){}}
+function rj(){const f=document.getElementById('jf').value.toLowerCase(),fl=jobs.filter(j=>j.url.toLowerCase().includes(f)||j.name.toLowerCase().includes(f));const l=document.getElementById('jl');
+if(!fl.length){l.innerHTML='<div style="color:var(--m);text-align:center;padding:40px">No jobs.</div>';return}
+l.innerHTML=fl.map(j=>{const pc=j.path?'<div class="jp" data-p="'+ec(j.path)+'" onclick="navigator.clipboard.writeText(this.dataset.p);nt(&apos;Path copied&apos;,&apos;ok&apos;)">📂 '+ec(j.path)+'</div>':'';
+return`<div class="ji"><div class="jf"><div class="ju" title="'+ec(j.url)+'">'+ec(j.url)+'</div><div class="jm">📁 '+ec(j.name)+' | '+(j.files||0)+' files | '+fmt(j.size||0)+(j.speed?' | ⚡ '+j.speed:'')+'</div>${pc}<div class="pg"><div class="pb" style="width:'+(j.progress||0)+'%"></div></div></div><span class="js s${j.status[0]}">'+j.status+'</span></div>`}).join('')}
 
-// ── JOBS ────────────────────────────────────────────────────────────────────
-async function fetchJobs() {
-  try { const r = await fetch(API + '/jobs'); jobs = await r.json(); renderJobs(); updStats(); } catch (e) { }
-}
+async function ff(){try{const r=await fetch(API+'/files');files=await r.json();rf();uS()}catch(e){}}
+function rf(){const f=document.getElementById('ff')&&document.getElementById('ff').value.toLowerCase()||'';const fl=files.filter(x=>x.name.toLowerCase().includes(f));const t=document.getElementById('ft');
+if(!fl.length){t.innerHTML='<div style="color:var(--m);text-align:center;padding:40px">No saved clones.</div>';return}
+t.innerHTML=fl.map(x=>{const ic=x.isDir?'📁':({html:'🟩',css:'🔵',js:'🟨',py:'🐍',json:'📋',png:'🟪',jpg:'🟪',svg:'🎨',pdf:'📕',mp4:'🎬'}[x.name.split('.').pop().toLowerCase()]||'📄');
+return`<div class="fr ${x.isDir?'dir':''}"><span class="i">${ic}</span><span class="n" data-p="${ec(x.path)}" data-d="${x.isDir}">'+ec(x.name)+'</span><span class="sz">${x.isDir?(x.count||0)+' items':fmt(x.size)}</span><button class="btn btn-sm bs" data-cp="'+ec(x.path)+'" onclick="navigator.clipboard.writeText(this.dataset.cp);nt(&apos;Copied&apos;,&apos;ok&apos;)">📋</button><button class="btn btn-sm bd" data-dl="'+ec(x.path)+'">🗑</button></div>`}).join('');
+t.querySelectorAll('.n').forEach(el=>el.addEventListener('click',()=>op(el.dataset.p,el.dataset.d==='true')));
+t.querySelectorAll('[data-dl]').forEach(el=>el.addEventListener('click',()=>del(el.dataset.dl)))}
+async function op(p,isD){const pv=document.getElementById('pv');if(!isD){pv.innerHTML='<code style="font-size:.8rem;word-break:break-all">'+p+'</code>';return}
+try{const r=await fetch(API+'/browse?path='+encodeURIComponent(p));if(r.ok){const h=await r.text();const b=new Blob([h],{type:'text/html'});const u=URL.createObjectURL(b);pv.innerHTML='<iframe src="'+u+'" style="width:100%;height:350px;border:1px solid var(--b);border-radius:6px;background:#fff"></iframe><div style="margin-top:8px;font-size:.75rem;color:var(--m);font-family:monospace;word-break:break-all">'+p+'</div><div style="margin-top:8px;display:flex;gap:8px"><button class="btn btn-sm bs" onclick="navigator.clipboard.writeText(&apos;'+p+'&apos;);nt(&apos;Copied&apos;,&apos;ok&apos;)">📋 Copy Path</button><button class="btn btn-sm bp" onclick="zipdl(&apos;'+p+'&apos;)">⬇ Download ZIP</button></div>'}else{const d=await r.json();pv.innerHTML='<span style="color:var(--r)">'+(d.error||'Error')+'</span><br><code>'+p+'</code>'}}catch(e){pv.innerHTML='Error: '+e.message+'<br><code>'+p+'</code>'}}
+async function zipdl(p){try{const r=await fetch(API+'/zip?path='+encodeURIComponent(p));if(r.ok){const b=await r.blob();const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=p.split('/').pop()+'.zip';a.click();URL.revokeObjectURL(u);nt('Download started','ok')}else nt('ZIP failed','er')}catch(e){nt('Error','er')}}
+async function del(p){if(!confirm('Delete?\n\n'+p))return;await fetch(API+'/delete?path='+encodeURIComponent(p),{method:'DELETE'});nt('Deleted','ok');ff()}
+function uS(){document.getElementById('sj').textContent=jobs.length;document.getElementById('sd').textContent=jobs.filter(j=>j.status==='done').length;document.getElementById('ss').textContent=fmt(files.reduce((s,f)=>s+(f.size||0),0))}
+function sw(t){document.querySelectorAll('.t').forEach(x=>x.classList.remove('ac'));document.querySelector('[data-t='+t+']').classList.add('ac');document.getElementById('pj').style.display=t==='j'?'':'none';document.getElementById('pf').style.display=t==='f'?'':'none';document.getElementById('pl').style.display=t==='l'?'':'none'}
 
-function renderJobs() {
-  const f = (document.getElementById('jobFilter').value || '').toLowerCase();
-  const list = document.getElementById('jobsList');
-  const filtered = jobs.filter(j => j.url.toLowerCase().includes(f) || j.name.toLowerCase().includes(f));
-  if (!filtered.length) { list.innerHTML = '<div style="color:var(--muted);text-align:center;padding:40px">No jobs.</div>'; return; }
-  list.innerHTML = filtered.map(j => {
-    const pathHtml = j.path ? `<div class="job-path cp" data-path="${esc(j.path)}" title="${esc(j.path)}">📂 ${esc(j.path)}</div>` : '';
-    return `<div class="job-item">
-      <div class="job-info">
-        <div class="job-url" title="${esc(j.url)}">${esc(j.url)}</div>
-        <div class="job-meta">📁 ${esc(j.name)} | ${j.files || 0} files | ${fmt(j.size || 0)}${j.speed ? ' | ⚡ ' + j.speed : ''}</div>
-        ${pathHtml}
-        <div class="progress"><div class="progress-bar" style="width:${j.progress || 0}%"></div></div>
-      </div>
-      <span class="job-status status-${j.status}">${j.status}</span>
-      ${j.status === 'running' ? `<button class="btn btn-sm btn-danger cj" data-job="${j.id}">✕</button>` : ''}
-    </div>`;
-  }).join('');
-}
+document.getElementById('bgo').addEventListener('click',()=>go());document.getElementById('bcl').addEventListener('click',()=>{document.getElementById('url').value='';document.getElementById('nm').value=''});document.getElementById('bbatch').addEventListener('click',batch);document.getElementById('bclr').addEventListener('click',()=>{jobs=jobs.filter(j=>j.status!=='done');rj();uS()});document.getElementById('bcan').addEventListener('click',async()=>{await fetch(API+'/cancel-all',{method:'DELETE'});fj()});document.getElementById('bref').addEventListener('click',ff);document.getElementById('bdel').addEventListener('click',async()=>{if(!confirm('Delete ALL clones?'))return;await fetch(API+'/delete-all',{method:'DELETE'});ff()});document.getElementById('jf').addEventListener('input',rj);document.getElementById('ff').addEventListener('input',rf);document.querySelectorAll('.t').forEach(t=>t.addEventListener('click',()=>sw(t.dataset.t)));
 
-async function cancelJob(id) { await fetch(API + '/cancel/' + id, { method: 'DELETE' }); fetchJobs(); }
-
-// ── FILES ───────────────────────────────────────────────────────────────────
-async function fetchFiles() {
-  try { const r = await fetch(API + '/files'); files = await r.json(); renderFiles(); updStats(); } catch (e) { }
-}
-
-function renderFiles() {
-  const f = (document.getElementById('fileFilter').value || '').toLowerCase();
-  const tree = document.getElementById('fileTree');
-  const filtered = files.filter(x => x.name.toLowerCase().includes(f));
-  if (!filtered.length) { tree.innerHTML = '<div style="color:var(--muted);text-align:center;padding:40px">No saved sites.</div>'; return; }
-  tree.innerHTML = filtered.map(x => `<div class="file-row ${x.isDir ? 'folder' : ''}">
-    <span class="icon">${x.isDir ? '📁' : gicon(x.name)}</span>
-    <span class="name" data-path="${esc(x.path)}" data-dir="${x.isDir}">${esc(x.name)}</span>
-    <span class="size">${x.isDir ? (x.count || 0) + ' items' : fmt(x.size)}</span>
-    <button class="btn-copy" data-path="${esc(x.path)}">📋 Path</button>
-    <button class="btn btn-sm btn-danger" data-del="${esc(x.path)}">🗑</button>
-  </div>`).join('');
-
-  // Attach events
-  tree.querySelectorAll('.name').forEach(el => {
-    el.addEventListener('click', () => openItem(el.dataset.path, el.dataset.dir === 'true'));
-  });
-  tree.querySelectorAll('.btn-copy').forEach(el => {
-    el.addEventListener('click', () => {
-      navigator.clipboard.writeText(el.dataset.path);
-      notify('Path copied', 'ok');
-    });
-  });
-  tree.querySelectorAll('[data-del]').forEach(el => {
-    el.addEventListener('click', () => deleteItem(el.dataset.del));
-  });
-}
-
-function esc(s) { return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
-
-async function openItem(path, isDir) {
-  const p = document.getElementById('preview');
-  if (!isDir) {
-    p.innerHTML = '<code style="font-size:0.8rem;word-break:break-all">' + path + '</code>';
-    return;
-  }
-  try {
-    const r = await fetch(API + '/browse?path=' + encodeURIComponent(path));
-    if (r.ok) {
-      const html = await r.text();
-      const blob = new Blob([html], {type: 'text/html'});
-      const blobUrl = URL.createObjectURL(blob);
-      p.innerHTML = '<iframe src="' + blobUrl + '" style="width:100%;height:350px;border:1px solid var(--border);border-radius:6px;background:#fff"></iframe>' +
-        '<div style="margin-top:8px;font-size:0.75rem;color:var(--muted);font-family:monospace;word-break:break-all">' + path + '</div>' +
-        '<div style="margin-top:8px;display:flex;gap:8px">' +
-        '<button class="btn btn-secondary" id="btnCopyPath">📋 Copy Path</button>' +
-        '<button class="btn btn-primary" id="btnDlZip">⬇ Download ZIP</button>' +
-        '</div>';
-      document.getElementById('btnCopyPath').onclick = () => { navigator.clipboard.writeText(path); notify('Copied','ok'); };
-      document.getElementById('btnDlZip').onclick = () => downloadZip(path);
-    } else {
-      const d = await r.json();
-      p.innerHTML = '<span style="color:var(--red)">' + (d.error || 'Error') + '</span><br><code>' + path + '</code>';
-    }
-  } catch (e) {
-    p.innerHTML = 'Error: ' + e.message + '<br><code>' + path + '</code>';
-  }
-}
-
-async function downloadZip(path) {
-  try {
-    const r = await fetch(API + '/zip?path=' + encodeURIComponent(path));
-    if (r.ok) {
-      const blob = await r.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = path.split('/').pop() + '.zip'; a.click();
-      URL.revokeObjectURL(url);
-      notify('Download started', 'ok');
-    } else notify('ZIP failed', 'err');
-  } catch (e) { notify('Server error', 'err'); }
-}
-
-async function deleteItem(path) {
-  if (!confirm('Delete?\n\n' + path)) return;
-  await fetch(API + '/delete?path=' + encodeURIComponent(path), { method: 'DELETE' });
-  notify('Deleted', 'ok');
-  fetchFiles();
-}
-
-// ── STATS ───────────────────────────────────────────────────────────────────
-function updStats() {
-  document.getElementById('stat-jobs').textContent = jobs.length;
-  document.getElementById('stat-done').textContent = jobs.filter(j => j.status === 'done').length;
-  document.getElementById('stat-size').textContent = fmt(files.reduce((s, f) => s + (f.size || 0), 0));
-}
-
-// ── TABS ────────────────────────────────────────────────────────────────────
-document.querySelectorAll('.tab').forEach(t => {
-  t.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
-    t.classList.add('active');
-    const tab = t.dataset.tab;
-    ['jobs', 'files', 'log'].forEach(x => {
-      document.getElementById('panel-' + x).style.display = x === tab ? '' : 'none';
-    });
-  });
-});
-
-// ── EVENT BINDING ──────────────────────────────────────────────────────────
-document.getElementById('btnClone').addEventListener('click', () => startClone());
-document.getElementById('btnClear').addEventListener('click', () => { document.getElementById('targetUrl').value = ''; document.getElementById('saveName').value = ''; });
-document.getElementById('btnBatch').addEventListener('click', startBatch);
-document.getElementById('btnClearDone').addEventListener('click', () => { jobs = jobs.filter(j => j.status !== 'done'); renderJobs(); updStats(); });
-document.getElementById('btnCancelAll').addEventListener('click', async () => { await fetch(API + '/cancel-all', { method: 'DELETE' }); fetchJobs(); });
-document.getElementById('btnRefresh').addEventListener('click', fetchFiles);
-document.getElementById('btnDelAll').addEventListener('click', async () => { if (!confirm('Delete ALL clones?')) return; await fetch(API + '/delete-all', { method: 'DELETE' }); fetchFiles(); });
-document.getElementById('jobFilter').addEventListener('input', renderJobs);
-document.getElementById('fileFilter').addEventListener('input', renderFiles);
-
-// ── INIT ───────────────────────────────────────────────────────────────────
-setInterval(() => { checkServer(); fetchJobs(); fetchFiles(); }, 2000);
-checkServer(); fetchJobs(); fetchFiles();
-
-// ── EVENT DELEGATION ──────────────────────────────────────────────────────
-document.getElementById('jobsList').addEventListener('click', (e) => {
-  const cp = e.target.closest('.cp');
-  if (cp) {
-    navigator.clipboard.writeText(cp.dataset.path);
-    notify('Path copied', 'ok');
-    return;
-  }
-  const cj = e.target.closest('.cj');
-  if (cj) {
-    cancelJob(cj.dataset.job);
-    return;
-  }
-});
-</script>
-</body>
-</html>
+setInterval(()=>{chk();fj();ff()},2000);
+chk();fj();ff();
+</script></body></html>
